@@ -1,4 +1,4 @@
-# vehic_alaga_log
+# Vehic-Alaga Log: A Vehicle Maintenance Log
 
 A new Flutter project.
 
