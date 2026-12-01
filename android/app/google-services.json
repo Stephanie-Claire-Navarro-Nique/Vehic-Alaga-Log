@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "433305837334",
+    "project_id": "vehic-alaga-log",
+    "storage_bucket": "vehic-alaga-log.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:433305837334:android:6f0592aecdb3259aaaba37",
+        "android_client_info": {
+          "package_name": "com.example.vehic_alaga_log"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyBksHKJoXM2nPgt-W4VZAsgPUZAUBtLA9w"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

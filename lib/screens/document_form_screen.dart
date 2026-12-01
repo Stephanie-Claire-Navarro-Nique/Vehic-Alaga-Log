@@ -1,0 +1,347 @@
+import 'dart:io';
+
+import 'package:image_picker/image_picker.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:provider/provider.dart';
+
+import '../controllers/document_controller.dart';
+import '../logic/document_status.dart';
+import '../models/vehicle.dart';
+import '../models/vehicle_document.dart';
+import '../services/cloudinary_service.dart';
+import '../utils/app_exception.dart';
+import '../utils/formatters.dart';
+import '../utils/validators.dart';
+import '../widgets/confirm_dialog.dart';
+import '../widgets/network_photo.dart';
+
+void openDocumentForm(BuildContext context, Vehicle vehicle,
+    {VehicleDocument? existing}) {
+  Navigator.of(context).push(
+    MaterialPageRoute(
+      builder: (_) => DocumentFormScreen(vehicle: vehicle, existing: existing),
+    ),
+  );
+}
+
+/// VIEW (CREATE, UPDATE and DELETE): one form for adding and editing a document.
+class DocumentFormScreen extends StatefulWidget {
+  const DocumentFormScreen({super.key, required this.vehicle, this.existing});
+
+  final Vehicle vehicle;
+  final VehicleDocument? existing; // null = add, not null = edit
+
+  @override
+  State<DocumentFormScreen> createState() => _DocumentFormScreenState();
+}
+
+class _DocumentFormScreenState extends State<DocumentFormScreen> {
+  final _formKey = GlobalKey<FormState>();
+
+  late final TextEditingController _title;
+  late final TextEditingController _note;
+  late String _type;
+  DateTime? _expiresOn;
+  String? _dateError;
+  bool _saving = false;
+
+  // Photo: a new file picked now, or the link already saved on the document.
+  final CloudinaryService _cloudinary = CloudinaryService();
+  File? _newPhoto;
+  String? _imageUrl;
+
+  bool get _isEdit => widget.existing != null;
+
+  @override
+  void initState() {
+    super.initState();
+    final d = widget.existing;
+    _type = d?.type ?? DocumentTypes.registration;
+    _title = TextEditingController(
+        text: d?.title ?? DocumentTypes.defaultTitle(_type));
+    _note = TextEditingController(text: d?.note ?? '');
+    _expiresOn = d?.expiresOn;
+    _imageUrl = d?.imageUrl;
+  }
+
+  @override
+  void dispose() {
+    _title.dispose();
+    _note.dispose();
+    super.dispose();
+  }
+
+  void _chooseType(String type) {
+    final oldDefault = DocumentTypes.defaultTitle(_type);
+    final current = _title.text.trim();
+    setState(() {
+      _type = type;
+      // Swap the ready-made title, but never overwrite one the owner typed.
+      if (current.isEmpty || current == oldDefault) {
+        _title.text = DocumentTypes.defaultTitle(type);
+      }
+    });
+  }
+
+  Future<void> _pickDate() async {
+    final now = DateTime.now();
+    final picked = await showDatePicker(
+      context: context,
+      initialDate: _expiresOn ?? now,
+      firstDate: DateTime(2000),
+      lastDate: DateTime(2100),
+    );
+    if (picked != null) {
+      setState(() {
+        _expiresOn = picked;
+        _dateError = null;
+      });
+    }
+  }
+
+  Future<void> _pickPhoto() async {
+    final source = await showModalBottomSheet<ImageSource>(
+      context: context,
+      builder: (ctx) => SafeArea(
+        child: Wrap(
+          children: [
+            ListTile(
+              leading: const Icon(Icons.photo_camera),
+              title: const Text('Take a photo'),
+              onTap: () => Navigator.of(ctx).pop(ImageSource.camera),
+            ),
+            ListTile(
+              leading: const Icon(Icons.photo_library),
+              title: const Text('Choose from gallery'),
+              onTap: () => Navigator.of(ctx).pop(ImageSource.gallery),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (source == null) return;
+    try {
+      final file = await _cloudinary.pickImage(source);
+      if (file != null && mounted) setState(() => _newPhoto = file);
+    } on AppException catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(e.message)));
+    }
+  }
+
+  Future<void> _submit() async {
+    setState(() => _dateError = null);
+    final valid = _formKey.currentState!.validate();
+    if (_expiresOn == null) {
+      setState(() => _dateError = 'Choose the expiry date');
+      return;
+    }
+    if (!valid) return;
+
+    setState(() => _saving = true);
+
+    // Upload a newly picked photo first. Only its link is saved in Firestore.
+    String? imageUrl = _imageUrl;
+    if (_newPhoto != null) {
+      try {
+        imageUrl = await _cloudinary.upload(_newPhoto!);
+      } on AppException catch (e) {
+        if (!mounted) return;
+        setState(() => _saving = false);
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text(e.message)));
+        return;
+      }
+    }
+
+    if (!mounted) return;
+
+    final doc = VehicleDocument(
+      id: widget.existing?.id,
+      vehicleId: widget.vehicle.id!,
+      type: _type,
+      title: _title.text.trim(),
+      expiresOn: _expiresOn!,
+      note: _note.text.trim(),
+      imageUrl: imageUrl,
+    );
+
+    final docs = context.read<DocumentController>();
+    final navigator = Navigator.of(context);
+    final messenger = ScaffoldMessenger.of(context);
+
+    final result = _isEdit ? await docs.update(doc) : await docs.create(doc);
+
+    if (!mounted) return;
+    setState(() => _saving = false);
+    messenger.showSnackBar(SnackBar(content: Text(result.message)));
+    if (result.success) navigator.pop();
+  }
+
+  Future<void> _delete() async {
+    final id = widget.existing?.id;
+    if (id == null) return;
+    final docs = context.read<DocumentController>();
+    final navigator = Navigator.of(context);
+    final messenger = ScaffoldMessenger.of(context);
+    final confirmed = await showConfirmDialog(
+      context,
+      title: 'Delete this document?',
+      message: '${widget.existing!.title} will be removed. '
+          'This cannot be undone.',
+    );
+    if (!confirmed) return;
+
+    setState(() => _saving = true);
+    final result = await docs.delete(id);
+    if (!mounted) return;
+    setState(() => _saving = false);
+    messenger.showSnackBar(SnackBar(content: Text(result.message)));
+    if (result.success) navigator.pop();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Scaffold(
+      appBar: AppBar(title: Text(_isEdit ? 'Edit document' : 'Add document')),
+      body: Form(
+        key: _formKey,
+        child: ListView(
+          padding: const EdgeInsets.all(16),
+          children: [
+            Align(
+              alignment: Alignment.centerLeft,
+              child: Chip(
+                avatar: const Icon(Icons.description_outlined, size: 18),
+                label: Text(widget.vehicle.nickname),
+              ),
+            ),
+            const SizedBox(height: 12),
+            Text('Type', style: theme.textTheme.labelLarge),
+            const SizedBox(height: 8),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                for (final type in DocumentTypes.all)
+                  ChoiceChip(
+                    label: Text(type),
+                    selected: _type == type,
+                    onSelected: _saving ? null : (_) => _chooseType(type),
+                  ),
+              ],
+            ),
+            const SizedBox(height: 16),
+            TextFormField(
+              controller: _title,
+              textCapitalization: TextCapitalization.sentences,
+              decoration: const InputDecoration(
+                labelText: 'Title *',
+                border: OutlineInputBorder(),
+              ),
+              validator: (v) => Validators.required(v, field: 'Title'),
+            ),
+            const SizedBox(height: 16),
+            InkWell(
+              onTap: _saving ? null : _pickDate,
+              child: InputDecorator(
+                decoration: InputDecoration(
+                  labelText: 'Expires on *',
+                  errorText: _dateError,
+                  border: const OutlineInputBorder(),
+                  suffixIcon: const Icon(Icons.calendar_today),
+                ),
+                child: Text(
+                  _expiresOn == null
+                      ? 'Choose a date'
+                      : Formatters.date(_expiresOn!),
+                  style: _expiresOn == null
+                      ? TextStyle(color: theme.colorScheme.onSurfaceVariant)
+                      : null,
+                ),
+              ),
+            ),
+            const SizedBox(height: 16),
+            TextFormField(
+              controller: _note,
+              maxLines: 2,
+              textCapitalization: TextCapitalization.sentences,
+              decoration: const InputDecoration(
+                labelText: 'Note',
+                helperText: 'Optional. Policy number, plate, anything useful.',
+                border: OutlineInputBorder(),
+              ),
+              validator: (v) => Validators.optionalText(v, field: 'Note'),
+            ),
+            const SizedBox(height: 16),
+            Text('Photo', style: theme.textTheme.labelLarge),
+            const SizedBox(height: 4),
+            Text(
+              'Optional. A picture of the paper or card.',
+              style: theme.textTheme.bodySmall,
+            ),
+            const SizedBox(height: 8),
+            if (_newPhoto != null)
+              ClipRRect(
+                borderRadius: BorderRadius.circular(12),
+                child: Image.file(
+                  _newPhoto!,
+                  height: 180,
+                  width: double.infinity,
+                  fit: BoxFit.cover,
+                ),
+              )
+            else if (_imageUrl != null)
+              NetworkPhoto(url: _imageUrl!, height: 180, width: double.infinity),
+            const SizedBox(height: 8),
+            Row(
+              children: [
+                OutlinedButton.icon(
+                  onPressed: _saving ? null : _pickPhoto,
+                  icon: const Icon(Icons.add_a_photo_outlined),
+                  label: Text(_newPhoto != null || _imageUrl != null
+                      ? 'Change photo'
+                      : 'Add photo'),
+                ),
+                const SizedBox(width: 8),
+                if (_newPhoto != null || _imageUrl != null)
+                  TextButton(
+                    onPressed: _saving
+                        ? null
+                        : () => setState(() {
+                              _newPhoto = null;
+                              _imageUrl = null;
+                            }),
+                    child: const Text('Remove'),
+                  ),
+              ],
+            ),
+            const SizedBox(height: 24),
+            FilledButton(
+              onPressed: _saving ? null : _submit,
+              child: _saving
+                  ? const SizedBox(
+                      height: 20,
+                      width: 20,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    )
+                  : Text(_isEdit ? 'Save changes' : 'Save document'),
+            ),
+            if (_isEdit) ...[
+              const SizedBox(height: 8),
+              OutlinedButton(
+                onPressed: _saving ? null : _delete,
+                style: OutlinedButton.styleFrom(
+                  foregroundColor: theme.colorScheme.error,
+                ),
+                child: const Text('Delete document'),
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+}

@@ -1,0 +1,271 @@
+import 'package:material_ui/material_ui.dart';
+import 'package:provider/provider.dart';
+
+import '../controllers/check_controller.dart';
+import '../controllers/vehicle_controller.dart';
+import '../logic/checklists.dart';
+import '../models/check_session.dart';
+import '../utils/formatters.dart';
+import '../widgets/empty_state.dart';
+import 'check_detail_screen.dart';
+import 'check_run_screen.dart';
+
+/// A full screen with the checks, opened from the Home tab.
+class ChecksScreen extends StatelessWidget {
+  const ChecksScreen({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(title: const Text('Pre-trip checks')),
+      body: const ChecksView(),
+    );
+  }
+}
+
+/// VIEW (READ): the Checks tab. Choose a checklist, see open problems and
+/// the history of past checks.
+class ChecksView extends StatelessWidget {
+  const ChecksView({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final controller = context.watch<CheckController>();
+    final vehicle = context.watch<VehicleController>().active;
+    final theme = Theme.of(context);
+
+    if (vehicle == null) {
+      return const EmptyState(
+        icon: Icons.fact_check_outlined,
+        title: 'Add a vehicle first',
+        message: 'Checks are saved to a vehicle.',
+      );
+    }
+    if (controller.isLoading) {
+      return const Center(child: CircularProgressIndicator());
+    }
+    if (controller.error != null) {
+      return EmptyState(
+        icon: Icons.cloud_off,
+        title: 'Something went wrong',
+        message: controller.error!,
+        actionLabel: 'Try again',
+        onAction: controller.retry,
+      );
+    }
+
+    final checklists = Checklists.forVehicleType(vehicle.type);
+    final problems = controller.openProblems;
+    final sessions = controller.sessions;
+
+    return ListView(
+      padding: const EdgeInsets.all(16),
+      children: [
+        Text('Choose a checklist', style: theme.textTheme.labelLarge),
+        const SizedBox(height: 8),
+        for (final list in checklists)
+          _ChecklistCard(
+            checklist: list,
+            last: controller.lastSessionOf(list.name),
+            onTap: () => openCheckRun(context, vehicle, list),
+          ),
+        const SizedBox(height: 16),
+        Text('Open problems', style: theme.textTheme.labelLarge),
+        const SizedBox(height: 8),
+        if (problems.isEmpty)
+          const Card(
+            child: ListTile(
+              leading: Icon(Icons.check_circle_outline),
+              title: Text('No open problems'),
+            ),
+          )
+        else
+          for (final p in problems)
+            Card(
+              child: ListTile(
+                leading: Icon(Icons.error, color: theme.colorScheme.error),
+                title: Text(p.item.label),
+                subtitle: Text(
+                    '${p.item.note.isEmpty ? 'Problem' : p.item.note} · '
+                    '${p.session.checklist}, ${Formatters.date(p.session.date)}'),
+                trailing: OutlinedButton(
+                  onPressed: () async {
+                    final result = await context
+                        .read<CheckController>()
+                        .markFixed(p.session, p.index);
+                    if (!context.mounted) return;
+                    ScaffoldMessenger.of(context).showSnackBar(
+                        SnackBar(content: Text(result.message)));
+                  },
+                  child: const Text('Mark fixed'),
+                ),
+                onTap: () => Navigator.of(context).push(
+                  MaterialPageRoute(
+                    builder: (_) =>
+                        CheckDetailScreen(sessionId: p.session.id!),
+                  ),
+                ),
+              ),
+            ),
+        const SizedBox(height: 16),
+        Text('Past checks', style: theme.textTheme.labelLarge),
+        const SizedBox(height: 8),
+        if (sessions.isEmpty)
+          const Card(
+            child: ListTile(
+              leading: Icon(Icons.history),
+              title: Text('No checks yet'),
+              subtitle: Text('Pick a checklist above to run your first one.'),
+            ),
+          )
+        else
+          for (final s in sessions)
+            Card(
+              child: ListTile(
+                title: Text('${s.checklist} · ${Formatters.date(s.date)}'),
+                subtitle: Text('${s.checkedCount} of ${s.items.length} checked'),
+                trailing: _ResultChip(session: s),
+                onTap: () => Navigator.of(context).push(
+                  MaterialPageRoute(
+                    builder: (_) => CheckDetailScreen(sessionId: s.id!),
+                  ),
+                ),
+              ),
+            ),
+      ],
+    );
+  }
+}
+
+class _ChecklistCard extends StatelessWidget {
+  const _ChecklistCard(
+      {required this.checklist, required this.last, required this.onTap});
+
+  final Checklist checklist;
+  final CheckSession? last;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Card(
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(12),
+        child: Padding(
+          padding: const EdgeInsets.all(16),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(checklist.name,
+                            style: theme.textTheme.titleMedium),
+                        Text(
+                          checklist.tagline,
+                          style: theme.textTheme.bodySmall?.copyWith(
+                            color: theme.colorScheme.primary,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const Icon(Icons.chevron_right),
+                ],
+              ),
+              const SizedBox(height: 6),
+              if (checklist.items.length >= 8)
+                // A long checklist shows its letters, colored by the last check.
+                Wrap(
+                  spacing: 4,
+                  runSpacing: 4,
+                  children: [
+                    for (var i = 0; i < checklist.items.length; i++)
+                      _Letter(
+                        code: checklist.items[i].code,
+                        status: (last != null && i < last!.items.length)
+                            ? last!.items[i].status
+                            : CheckStatus.unchecked,
+                        fixed: (last != null && i < last!.items.length)
+                            ? last!.items[i].fixed
+                            : false,
+                      ),
+                  ],
+                )
+              else
+                Text(checklist.description, style: theme.textTheme.bodySmall),
+              if (last != null) ...[
+                const SizedBox(height: 6),
+                Text('Last check: ${Formatters.date(last!.date)}',
+                    style: theme.textTheme.bodySmall),
+              ],
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _Letter extends StatelessWidget {
+  const _Letter(
+      {required this.code, required this.status, required this.fixed});
+
+  final String code;
+  final CheckStatus status;
+  final bool fixed;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    Color background;
+    switch (status) {
+      case CheckStatus.ok:
+        background = Colors.green.shade200;
+      case CheckStatus.problem:
+        background = fixed ? Colors.green.shade200 : Colors.red.shade200;
+      case CheckStatus.unchecked:
+        background = theme.colorScheme.surfaceContainerHighest;
+    }
+    return Container(
+      width: 26,
+      height: 26,
+      alignment: Alignment.center,
+      decoration: BoxDecoration(
+        color: background,
+        borderRadius: BorderRadius.circular(6),
+      ),
+      child: Text(
+        code,
+        style: const TextStyle(
+            fontWeight: FontWeight.w600, fontSize: 13, color: Colors.black87),
+      ),
+    );
+  }
+}
+
+class _ResultChip extends StatelessWidget {
+  const _ResultChip({required this.session});
+
+  final CheckSession session;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    if (session.problemCount == 0) {
+      return const Chip(label: Text('✓ All OK'));
+    }
+    if (session.openProblemCount == 0) {
+      return const Chip(label: Text('✓ Fixed'));
+    }
+    return Chip(
+      label: Text('${session.openProblemCount} open'),
+      backgroundColor: theme.colorScheme.errorContainer,
+    );
+  }
+}
