@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 
+import '../logic/service_filter.dart';
 import '../models/service_record.dart';
 import '../services/service_record_service.dart';
 import '../utils/operation_result.dart';
@@ -16,6 +17,7 @@ class ServiceController extends ChangeNotifier {
   String? _vehicleId;
   List<ServiceRecord> _all = [];
   String _query = '';
+  ServiceFilter _filter = const ServiceFilter();
   bool _isLoading = true;
   String? _error;
 
@@ -23,16 +25,30 @@ class ServiceController extends ChangeNotifier {
   String? get error => _error;
   bool get hasAnyRecords => _all.isNotEmpty;
 
+  ServiceFilter get filter => _filter;
+  bool get hasFilter => _filter.isActive;
+
+  /// The service names used most often, for the filter chips.
+  List<String> get topServiceNames => ServiceFilter.topNames(_all);
+
   List<ServiceRecord> get records {
     final q = _query.trim().toLowerCase();
-    if (q.isEmpty) return List.unmodifiable(_all);
-    return _all
+    final filtered = _filter.apply(_all);
+    if (q.isEmpty) return List.unmodifiable(filtered);
+    return filtered
         .where((r) =>
             r.serviceName.toLowerCase().contains(q) ||
             r.shop.toLowerCase().contains(q) ||
             r.note.toLowerCase().contains(q))
         .toList();
   }
+
+  void setFilter(ServiceFilter filter) {
+    _filter = filter;
+    notifyListeners();
+  }
+
+  void clearFilter() => setFilter(const ServiceFilter());
 
   List<ServiceRecord> get allRecords => List.unmodifiable(_all);
 
@@ -60,6 +76,7 @@ class ServiceController extends ChangeNotifier {
     _subscription?.cancel();
     _subscription = null;
     _all = [];
+    _filter = const ServiceFilter(); // a new vehicle starts unfiltered
     _error = null;
     if (vehicleId == null) {
       _isLoading = false;

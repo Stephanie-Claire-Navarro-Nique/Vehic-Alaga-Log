@@ -2,20 +2,16 @@ import 'package:material_ui/material_ui.dart';
 
 import '../services/auth_service.dart';
 import '../widgets/confirm_dialog.dart';
+import 'backup_screen.dart';
 import 'documents_screen.dart';
 import 'reminders_screen.dart';
+import 'settings_screen.dart';
 import 'stats_screen.dart';
 import 'vehicle_list_screen.dart';
 
-/// VIEW: the More tab. Other entries are added in the next batches.
+/// VIEW: the More tab.
 class MoreScreen extends StatelessWidget {
   const MoreScreen({super.key});
-
-  void _soon(BuildContext context) {
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('This part is built in the next update.')),
-    );
-  }
 
   Future<void> _logout(BuildContext context) async {
     final ok = await showConfirmDialog(
@@ -70,13 +66,17 @@ class MoreScreen extends StatelessWidget {
           leading: const Icon(Icons.settings_outlined),
           title: const Text('Settings'),
           trailing: const Icon(Icons.chevron_right),
-          onTap: () => _soon(context),
+          onTap: () => Navigator.of(context).push(
+            MaterialPageRoute(builder: (_) => const SettingsScreen()),
+          ),
         ),
         ListTile(
           leading: const Icon(Icons.backup_outlined),
           title: const Text('Backup and export'),
           trailing: const Icon(Icons.chevron_right),
-          onTap: () => _soon(context),
+          onTap: () => Navigator.of(context).push(
+            MaterialPageRoute(builder: (_) => const BackupScreen()),
+          ),
         ),
         const Divider(),
         ListTile(

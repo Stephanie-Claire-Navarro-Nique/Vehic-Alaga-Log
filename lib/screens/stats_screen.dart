@@ -83,6 +83,7 @@ class _StatsScreenState extends State<StatsScreen> {
         fuel: fuel.logs,
         range: _range,
         now: DateTime.now(),
+        odometerResetAt: vehicle.odometerResetAt,
       );
       body = ListView(
         padding: const EdgeInsets.all(16),

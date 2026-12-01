@@ -6,6 +6,7 @@ import '../controllers/vehicle_controller.dart';
 import '../models/service_record.dart';
 import '../widgets/confirm_dialog.dart';
 import '../widgets/empty_state.dart';
+import '../widgets/service_filter_sheet.dart';
 import '../widgets/service_tile.dart';
 import 'service_detail_screen.dart';
 import 'service_form_screen.dart';
@@ -37,16 +38,46 @@ class ServiceListView extends StatelessWidget {
       children: [
         Padding(
           padding: const EdgeInsets.fromLTRB(12, 12, 12, 8),
-          child: TextField(
-            onChanged: controller.setQuery,
-            decoration: const InputDecoration(
-              hintText: 'Search by service, shop or note',
-              prefixIcon: Icon(Icons.search),
-              border: OutlineInputBorder(),
-              isDense: true,
-            ),
+          child: Row(
+            children: [
+              Expanded(
+                child: TextField(
+                  onChanged: controller.setQuery,
+                  decoration: const InputDecoration(
+                    hintText: 'Search by service, shop or note',
+                    prefixIcon: Icon(Icons.search),
+                    border: OutlineInputBorder(),
+                    isDense: true,
+                  ),
+                ),
+              ),
+              const SizedBox(width: 4),
+              IconButton(
+                tooltip: controller.hasFilter
+                    ? 'Filter (on)'
+                    : 'Filter services',
+                onPressed: () => showServiceFilterSheet(context),
+                icon: Badge(
+                  isLabelVisible: controller.hasFilter,
+                  child: const Icon(Icons.filter_list),
+                ),
+              ),
+            ],
           ),
         ),
+        if (controller.hasFilter)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 0, 8, 4),
+            child: Row(
+              children: [
+                const Expanded(child: Text('Filter is on')),
+                TextButton(
+                  onPressed: controller.clearFilter,
+                  child: const Text('Clear'),
+                ),
+              ],
+            ),
+          ),
         Expanded(child: _buildBody(context, controller, vehicle?.id != null)),
       ],
     );
@@ -75,7 +106,7 @@ class ServiceListView extends StatelessWidget {
         return const EmptyState(
           icon: Icons.search_off,
           title: 'No matches',
-          message: 'Try a different search.',
+          message: 'Try a different search or filter.',
         );
       }
       return const EmptyState(

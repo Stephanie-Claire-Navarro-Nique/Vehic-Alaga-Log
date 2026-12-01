@@ -89,6 +89,8 @@ class ReminderController extends ChangeNotifier {
   List<DueItem> dueItems({
     required Vehicle vehicle,
     required List<ServiceRecord> records,
+    int soonKm = AppConstants.soonKm,
+    int soonDays = AppConstants.soonDays,
   }) {
     final today = DateTime.now();
     final items = <DueItem>[];
@@ -109,8 +111,9 @@ class ReminderController extends ChangeNotifier {
           currentOdometer: vehicle.odometer,
           today: today,
           useDistance: vehicle.usesOdometer,
-          soonKm: AppConstants.soonKm,
-          soonDays: AppConstants.soonDays,
+          soonKm: soonKm,
+          soonDays: soonDays,
+          odometerResetAt: vehicle.odometerResetAt,
         ),
       ));
     }

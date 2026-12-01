@@ -75,6 +75,7 @@ class StatsCalculator {
     required List<FuelLog> fuel,
     required StatsRange range,
     required DateTime now,
+    DateTime? odometerResetAt,
   }) {
     final back = monthsBack(range);
     final start = DateTime(now.year, now.month - back, 1);
@@ -135,11 +136,21 @@ class StatsCalculator {
     }
 
     // Distance driven: highest minus lowest odometer reading in the period.
+    // Readings from before an odometer reset belong to the old odometer.
+    final resetDay = odometerResetAt == null
+        ? null
+        : DateTime(
+            odometerResetAt.year, odometerResetAt.month, odometerResetAt.day);
+    bool onNewOdometer(DateTime d) =>
+        resetDay == null ||
+        !DateTime(d.year, d.month, d.day).isBefore(resetDay);
+
     final readings = <int>[
       for (final f in fuelIn)
-        if (f.odometer > 0) f.odometer,
+        if (f.odometer > 0 && onNewOdometer(f.date)) f.odometer,
       for (final s in servicesIn)
-        if (s.odometer != null && s.odometer! > 0) s.odometer!,
+        if (s.odometer != null && s.odometer! > 0 && onNewOdometer(s.date))
+          s.odometer!,
     ];
     int? km;
     if (readings.length >= 2) {

@@ -26,7 +26,19 @@ class _Segment {
 /// Full-tank method: the km driven between two full tanks, divided by the
 /// liters put in after the first one (partial fills in between are added).
 class FuelCalculator {
-  static List<_Segment> _segments(List<FuelLog> logs) {
+  /// Fill-ups before [since] (an odometer reset) are left out, because their
+  /// odometer numbers belong to the old odometer.
+  static List<FuelLog> _since(List<FuelLog> logs, DateTime? since) {
+    if (since == null) return logs;
+    final day = DateTime(since.year, since.month, since.day);
+    return logs
+        .where((l) =>
+            !DateTime(l.date.year, l.date.month, l.date.day).isBefore(day))
+        .toList();
+  }
+
+  static List<_Segment> _segments(List<FuelLog> allLogs, [DateTime? since]) {
+    final logs = _since(allLogs, since);
     final sorted = [...logs]..sort((a, b) {
         final byOdometer = a.odometer.compareTo(b.odometer);
         return byOdometer != 0 ? byOdometer : a.date.compareTo(b.date);
@@ -51,17 +63,18 @@ class FuelCalculator {
   }
 
   /// km/L for every full tank that has an earlier full tank to compare with.
-  static Map<String, double> kmPerLitre(List<FuelLog> logs) {
+  static Map<String, double> kmPerLitre(List<FuelLog> logs,
+      {DateTime? since}) {
     final result = <String, double>{};
-    for (final s in _segments(logs)) {
+    for (final s in _segments(logs, since)) {
       final id = s.log.id;
       if (id != null) result[id] = s.kmPerLitre;
     }
     return result;
   }
 
-  static FuelStats stats(List<FuelLog> logs) {
-    final segments = _segments(logs);
+  static FuelStats stats(List<FuelLog> logs, {DateTime? since}) {
+    final segments = _segments(logs, since);
     if (segments.isEmpty) return const FuelStats();
 
     var km = 0;

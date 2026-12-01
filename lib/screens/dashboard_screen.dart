@@ -2,19 +2,22 @@ import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 import '../controllers/check_controller.dart';
+import '../controllers/document_controller.dart';
 import '../controllers/fuel_controller.dart';
 import '../controllers/reminder_controller.dart';
 import '../controllers/service_controller.dart';
+import '../controllers/settings_controller.dart';
 import '../models/vehicle.dart';
 import '../utils/formatters.dart';
 import '../widgets/due_card.dart';
+import '../widgets/expiring_card.dart';
 import '../widgets/odometer_sheet.dart';
 import 'checks_view.dart';
+import 'documents_screen.dart';
 import 'reminders_screen.dart';
 import 'service_form_screen.dart';
 
 /// VIEW: the Home tab, a summary of the active vehicle.
-/// Later batches add expiring documents.
 class DashboardScreen extends StatelessWidget {
   const DashboardScreen({super.key, required this.vehicle});
 
@@ -26,9 +29,16 @@ class DashboardScreen extends StatelessWidget {
     final reminders = context.watch<ReminderController>();
     final fuel = context.watch<FuelController>();
     final checks = context.watch<CheckController>();
+    final documents = context.watch<DocumentController>();
+    final settings = context.watch<SettingsController>();
     final openProblems = checks.openProblems;
     final items =
-        reminders.dueItems(vehicle: vehicle, records: services.allRecords);
+        reminders.dueItems(
+      vehicle: vehicle,
+      records: services.allRecords,
+      soonKm: settings.soonKm,
+      soonDays: settings.soonDays,
+    );
     final urgent = reminders.mostUrgent(items);
     final last = services.lastService;
     final theme = Theme.of(context);
@@ -154,6 +164,13 @@ class DashboardScreen extends StatelessWidget {
             ),
           ),
         ),
+        if (documents.hasAny)
+          ExpiringCard(
+            documents: documents.documents,
+            onTap: () => Navigator.of(context).push(
+              MaterialPageRoute(builder: (_) => const DocumentsScreen()),
+            ),
+          ),
         if (last != null)
           Card(
             child: ListTile(

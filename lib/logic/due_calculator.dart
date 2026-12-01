@@ -43,10 +43,16 @@ DueInfo calculateDue({
   bool useDistance = true,
   int soonKm = 500,
   int soonDays = 14,
+  DateTime? odometerResetAt,
 }) {
   if (last == null) return const DueInfo(status: DueStatus.unknown);
 
-  final intervalKm = useDistance ? rule.intervalKm : null;
+  // A service done before the odometer was replaced was measured on the old
+  // odometer, so its distance cannot be compared. Only its date still counts.
+  final measuredOnOldOdometer = odometerResetAt != null &&
+      _dateOnly(last.date).isBefore(_dateOnly(odometerResetAt));
+  final intervalKm =
+      (useDistance && !measuredOnOldOdometer) ? rule.intervalKm : null;
   final dueKm = (intervalKm != null && last.odometer != null)
       ? last.odometer! + intervalKm
       : null;

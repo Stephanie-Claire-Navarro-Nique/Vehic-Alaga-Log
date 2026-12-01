@@ -122,6 +122,20 @@ class VehicleController extends ChangeNotifier {
         () => _service.updateOdometer(vehicle.id!, km), 'Odometer updated.');
   }
 
+  /// The dashboard was replaced or rolled over. Unlike a normal update, a
+  /// lower reading is allowed here, and it becomes the new baseline.
+  Future<OperationResult> resetOdometer(
+      Vehicle vehicle, int km, String note) {
+    if (km < 0) {
+      return Future.value(const OperationResult(
+          false, 'Odometer cannot be negative.'));
+    }
+    return runWrite(
+      () => _service.resetOdometer(vehicle.id!, km, note.trim()),
+      'Odometer reset. The new reading is the baseline.',
+    );
+  }
+
   /// Called after a record is saved: only a higher reading changes the vehicle.
   Future<void> raiseOdometerIfHigher(Vehicle vehicle, int reading) async {
     if (reading > vehicle.odometer && vehicle.id != null) {

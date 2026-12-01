@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 
 import '../controllers/reminder_controller.dart';
 import '../controllers/service_controller.dart';
+import '../controllers/settings_controller.dart';
 import '../controllers/vehicle_controller.dart';
 import '../models/vehicle.dart';
 import '../utils/app_constants.dart';
@@ -74,8 +75,13 @@ class RemindersScreen extends StatelessWidget {
       );
     }
 
-    final items =
-        reminders.dueItems(vehicle: vehicle, records: services.allRecords);
+    final settings = context.watch<SettingsController>();
+    final items = reminders.dueItems(
+      vehicle: vehicle,
+      records: services.allRecords,
+      soonKm: settings.soonKm,
+      soonDays: settings.soonDays,
+    );
 
     return ListView.builder(
       padding: const EdgeInsets.only(top: 8, bottom: 88),

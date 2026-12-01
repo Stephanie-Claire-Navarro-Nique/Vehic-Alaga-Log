@@ -15,6 +15,8 @@ class Vehicle {
     this.plate = '',
     this.odometer = 0,
     this.isArchived = false,
+    this.odometerResetAt,
+    this.odometerResetNote = '',
   });
 
   final String? id;
@@ -26,6 +28,11 @@ class Vehicle {
   final String plate;
   final int odometer; // latest known reading, in km
   final bool isArchived;
+
+  /// When the odometer was replaced or rolled over (null if never). Readings
+  /// from before this day belong to the old odometer.
+  final DateTime? odometerResetAt;
+  final String odometerResetNote;
 
   /// A bicycle has no odometer, so its reminders use time only.
   bool get usesOdometer => type != AppConstants.typeBicycle;
@@ -48,6 +55,10 @@ class Vehicle {
       plate: (data['plate'] as String?) ?? '',
       odometer: (data['odometer'] as num?)?.toInt() ?? 0,
       isArchived: data['isArchived'] == true,
+      odometerResetAt: data['odometerResetAt'] is Timestamp
+          ? (data['odometerResetAt'] as Timestamp).toDate()
+          : null,
+      odometerResetNote: (data['odometerResetNote'] as String?) ?? '',
     );
   }
 

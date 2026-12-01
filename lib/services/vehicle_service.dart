@@ -75,6 +75,16 @@ class VehicleService {
     return guardWrite(() => _collection.doc(id).update({'odometer': km}));
   }
 
+  /// The odometer was replaced or rolled over: the new number becomes the
+  /// baseline, and the day and a note are kept on the vehicle.
+  Future<bool> resetOdometer(String id, int km, String note) {
+    return guardWrite(() => _collection.doc(id).update({
+          'odometer': km,
+          'odometerResetAt': Timestamp.now(),
+          'odometerResetNote': note,
+        }));
+  }
+
   /// How many records of each collection belong to this vehicle.
   Future<Map<String, int>> countRelated(String vehicleId) async {
     final counts = <String, int>{};

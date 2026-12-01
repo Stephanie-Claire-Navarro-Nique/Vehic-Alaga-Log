@@ -18,6 +18,8 @@ class FuelController extends ChangeNotifier {
   List<FuelLog> _logs = [];
   Map<String, double> _kmPerLitre = {};
   FuelStats _stats = const FuelStats();
+  DateTime? _resetAt; // odometer reset day of the active vehicle
+  bool _disposed = false;
   bool _isLoading = true;
   String? _error;
 
@@ -65,8 +67,7 @@ class FuelController extends ChangeNotifier {
     _subscription = _service.watchForVehicle(vehicleId).listen(
       (list) {
         _logs = list;
-        _kmPerLitre = FuelCalculator.kmPerLitre(list);
-        _stats = FuelCalculator.stats(list);
+        _recalculate();
         _isLoading = false;
         _error = null;
         notifyListeners();
@@ -78,6 +79,23 @@ class FuelController extends ChangeNotifier {
         notifyListeners();
       },
     );
+  }
+
+  void _recalculate() {
+    _kmPerLitre = FuelCalculator.kmPerLitre(_logs, since: _resetAt);
+    _stats = FuelCalculator.stats(_logs, since: _resetAt);
+  }
+
+  /// Called with the active vehicle's odometer reset day. Fill-ups from before
+  /// the reset are left out of km/L. Runs while the tree builds, so the
+  /// notification is sent a moment later.
+  void setOdometerReset(DateTime? resetAt) {
+    if (resetAt == _resetAt) return;
+    _resetAt = resetAt;
+    _recalculate();
+    scheduleMicrotask(() {
+      if (!_disposed) notifyListeners();
+    });
   }
 
   void retry() {
@@ -98,6 +116,7 @@ class FuelController extends ChangeNotifier {
 
   @override
   void dispose() {
+    _disposed = true;
     _subscription?.cancel();
     super.dispose();
   }
