@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../services/auth_service.dart';
 import '../widgets/confirm_dialog.dart';
 import 'backup_screen.dart';
+import 'change_password_screen.dart';
 import 'documents_screen.dart';
 import 'reminders_screen.dart';
 import 'settings_screen.dart';
@@ -83,6 +84,14 @@ class MoreScreen extends StatelessWidget {
           leading: const Icon(Icons.account_circle_outlined),
           title: const Text('Account'),
           subtitle: Text(username.isEmpty ? 'Signed in' : username),
+        ),
+        ListTile(
+          leading: const Icon(Icons.lock_reset),
+          title: const Text('Change password'),
+          trailing: const Icon(Icons.chevron_right),
+          onTap: () => Navigator.of(context).push(
+            MaterialPageRoute(builder: (_) => const ChangePasswordScreen()),
+          ),
         ),
         ListTile(
           leading: const Icon(Icons.logout),

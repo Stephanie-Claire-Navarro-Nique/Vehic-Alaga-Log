@@ -1,0 +1,52 @@
+import 'package:firebase_auth/firebase_auth.dart';
+
+import '../utils/app_exception.dart';
+
+/// Changing the password of the logged-in owner (Firebase Authentication).
+/// The current password is checked first, as Firebase requires a recent login.
+class PasswordService {
+  PasswordService({FirebaseAuth? auth}) : _auth = auth ?? FirebaseAuth.instance;
+
+  final FirebaseAuth _auth;
+
+  Future<void> changePassword({
+    required String currentPassword,
+    required String newPassword,
+  }) async {
+    final user = _auth.currentUser;
+    final email = user?.email;
+    if (user == null || email == null) {
+      throw const AppException('Please log in again.');
+    }
+    try {
+      final credential = EmailAuthProvider.credential(
+        email: email,
+        password: currentPassword,
+      );
+      await user.reauthenticateWithCredential(credential);
+      await user.updatePassword(newPassword);
+    } on FirebaseAuthException catch (e) {
+      throw AppException(_message(e));
+    } catch (_) {
+      throw const AppException('Something went wrong. Please try again.');
+    }
+  }
+
+  String _message(FirebaseAuthException e) {
+    switch (e.code) {
+      case 'wrong-password':
+      case 'invalid-credential':
+        return 'Your current password is wrong.';
+      case 'weak-password':
+        return 'The new password is too weak. Use at least 8 characters.';
+      case 'requires-recent-login':
+        return 'For safety, log out, log in again, then change your password.';
+      case 'network-request-failed':
+        return 'No internet connection. Check your connection and try again.';
+      case 'too-many-requests':
+        return 'Too many attempts. Please wait a moment and try again.';
+      default:
+        return 'Could not change the password (${e.code}). Please try again.';
+    }
+  }
+}
