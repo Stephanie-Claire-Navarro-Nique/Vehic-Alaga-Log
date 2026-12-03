@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../services/auth_service.dart';
 import '../widgets/confirm_dialog.dart';
+import '../widgets/google_link_tile.dart';
 import 'backup_screen.dart';
 import 'change_password_screen.dart';
 import 'documents_screen.dart';
@@ -28,7 +29,8 @@ class MoreScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final username = AuthService().username;
+    final auth = AuthService();
+    final username = auth.username;
     return ListView(
       children: [
         ListTile(
@@ -85,14 +87,17 @@ class MoreScreen extends StatelessWidget {
           title: const Text('Account'),
           subtitle: Text(username.isEmpty ? 'Signed in' : username),
         ),
-        ListTile(
-          leading: const Icon(Icons.lock_reset),
-          title: const Text('Change password'),
-          trailing: const Icon(Icons.chevron_right),
-          onTap: () => Navigator.of(context).push(
-            MaterialPageRoute(builder: (_) => const ChangePasswordScreen()),
+        const GoogleLinkTile(),
+        // A Google-only account has no password to change.
+        if (auth.hasPassword)
+          ListTile(
+            leading: const Icon(Icons.lock_reset),
+            title: const Text('Change password'),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: () => Navigator.of(context).push(
+              MaterialPageRoute(builder: (_) => const ChangePasswordScreen()),
+            ),
           ),
-        ),
         ListTile(
           leading: const Icon(Icons.logout),
           title: const Text('Log out'),

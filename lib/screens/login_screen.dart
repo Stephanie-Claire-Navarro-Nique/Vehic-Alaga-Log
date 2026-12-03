@@ -6,7 +6,7 @@ import '../utils/validators.dart';
 import '../widgets/auth_scaffold.dart';
 import 'register_screen.dart';
 
-/// VIEW: log in with a username and password.
+/// VIEW: log in with a username and password, or with Google.
 /// After a successful login the app switches to the home screen by itself.
 class LoginScreen extends StatefulWidget {
   const LoginScreen({super.key});
@@ -22,7 +22,10 @@ class _LoginScreenState extends State<LoginScreen> {
   final _password = TextEditingController();
 
   bool _loading = false;
+  bool _googleLoading = false;
   bool _hidePassword = true;
+
+  bool get _busy => _loading || _googleLoading;
 
   @override
   void dispose() {
@@ -43,6 +46,24 @@ class _LoginScreenState extends State<LoginScreen> {
       }
     } finally {
       if (mounted) setState(() => _loading = false);
+    }
+  }
+
+  Future<void> _google() async {
+    final messenger = ScaffoldMessenger.of(context);
+    setState(() => _googleLoading = true);
+    try {
+      final done = await _auth.signInWithGoogle();
+      if (!done) {
+        messenger.showSnackBar(
+          const SnackBar(content: Text('Google sign-in was cancelled.')),
+        );
+      }
+      // On success the app switches to the home screen by itself.
+    } on AppException catch (e) {
+      messenger.showSnackBar(SnackBar(content: Text(e.message)));
+    } finally {
+      if (mounted) setState(() => _googleLoading = false);
     }
   }
 
@@ -87,15 +108,27 @@ class _LoginScreenState extends State<LoginScreen> {
                 ),
               ),
               validator: Validators.password,
-              onFieldSubmitted: (_) => _loading ? null : _login(),
+              onFieldSubmitted: (_) => _busy ? null : _login(),
             ),
             const SizedBox(height: 24),
-            AuthButton(label: 'Log in', loading: _loading, onPressed: _login),
+            AuthButton(
+              label: 'Log in',
+              loading: _loading,
+              onPressed: _googleLoading ? () {} : _login,
+            ),
+            const SizedBox(height: 20),
+            const RoadDivider(label: 'or'),
+            const SizedBox(height: 16),
+            GoogleButton(
+              label: 'Continue with Google',
+              loading: _googleLoading,
+              onPressed: _loading ? () {} : _google,
+            ),
             const SizedBox(height: 28),
             const RoadDivider(label: 'New here?'),
             const SizedBox(height: 16),
             OutlinedButton(
-              onPressed: _loading
+              onPressed: _busy
                   ? null
                   : () => Navigator.of(context).push(
                         MaterialPageRoute(

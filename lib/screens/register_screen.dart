@@ -5,7 +5,7 @@ import '../utils/app_exception.dart';
 import '../utils/validators.dart';
 import '../widgets/auth_scaffold.dart';
 
-/// VIEW: create an account with a username and password.
+/// VIEW: create an account with a username and password, or with Google.
 /// After registering, the owner goes back to the login screen to log in.
 class RegisterScreen extends StatefulWidget {
   const RegisterScreen({super.key});
@@ -22,7 +22,10 @@ class _RegisterScreenState extends State<RegisterScreen> {
   final _confirm = TextEditingController();
 
   bool _loading = false;
+  bool _googleLoading = false;
   bool _hidePassword = true;
+
+  bool get _busy => _loading || _googleLoading;
 
   @override
   void dispose() {
@@ -48,6 +51,24 @@ class _RegisterScreenState extends State<RegisterScreen> {
       messenger.showSnackBar(SnackBar(content: Text(e.message)));
     } finally {
       if (mounted) setState(() => _loading = false);
+    }
+  }
+
+  Future<void> _google() async {
+    final messenger = ScaffoldMessenger.of(context);
+    setState(() => _googleLoading = true);
+    try {
+      final done = await _auth.signInWithGoogle();
+      if (!done) {
+        messenger.showSnackBar(
+          const SnackBar(content: Text('Google sign-in was cancelled.')),
+        );
+      }
+      // On success the app switches to the home screen by itself.
+    } on AppException catch (e) {
+      messenger.showSnackBar(SnackBar(content: Text(e.message)));
+    } finally {
+      if (mounted) setState(() => _googleLoading = false);
     }
   }
 
@@ -107,17 +128,28 @@ class _RegisterScreenState extends State<RegisterScreen> {
                 icon: Icons.lock_reset_outlined,
               ),
               validator: (v) => Validators.confirmPassword(v, _password.text),
-              onFieldSubmitted: (_) => _loading ? null : _register(),
+              onFieldSubmitted: (_) => _busy ? null : _register(),
             ),
             const SizedBox(height: 24),
             AuthButton(
-                label: 'Register', loading: _loading, onPressed: _register),
+              label: 'Register',
+              loading: _loading,
+              onPressed: _googleLoading ? () {} : _register,
+            ),
+            const SizedBox(height: 20),
+            const RoadDivider(label: 'or'),
+            const SizedBox(height: 16),
+            GoogleButton(
+              label: 'Sign up with Google',
+              loading: _googleLoading,
+              onPressed: _loading ? () {} : _google,
+            ),
             const SizedBox(height: 28),
             const RoadDivider(label: 'Already registered?'),
             const SizedBox(height: 16),
             OutlinedButton(
               onPressed:
-                  _loading ? null : () => Navigator.of(context).pop(),
+                  _busy ? null : () => Navigator.of(context).pop(),
               style: OutlinedButton.styleFrom(
                 minimumSize: const Size.fromHeight(52),
                 shape: RoundedRectangleBorder(

@@ -12,7 +12,20 @@
           "package_name": "com.example.vehic_alaga_log"
         }
       },
-      "oauth_client": [],
+      "oauth_client": [
+        {
+          "client_id": "433305837334-ln96fdivvbh8an29aj06cju1at7qv399.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.example.vehic_alaga_log",
+            "certificate_hash": "6b54d05a7318b6f5970e14d4dd9fe7a73cda4994"
+          }
+        },
+        {
+          "client_id": "433305837334-iuc5kt1c4st0n4qo60mcf55hnm8qevmd.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
       "api_key": [
         {
           "current_key": "AIzaSyBksHKJoXM2nPgt-W4VZAsgPUZAUBtLA9w"
@@ -20,7 +33,12 @@
       ],
       "services": {
         "appinvite_service": {
-          "other_platform_oauth_client": []
+          "other_platform_oauth_client": [
+            {
+              "client_id": "433305837334-iuc5kt1c4st0n4qo60mcf55hnm8qevmd.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
         }
       }
     }
