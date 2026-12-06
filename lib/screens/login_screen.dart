@@ -4,6 +4,7 @@ import '../services/auth_service.dart';
 import '../utils/app_exception.dart';
 import '../utils/validators.dart';
 import '../widgets/auth_scaffold.dart';
+import 'forgot_password_screen.dart';
 import 'register_screen.dart';
 
 /// VIEW: log in with a username and password, or with Google.
@@ -110,7 +111,21 @@ class _LoginScreenState extends State<LoginScreen> {
               validator: Validators.password,
               onFieldSubmitted: (_) => _busy ? null : _login(),
             ),
-            const SizedBox(height: 24),
+            const SizedBox(height: 6),
+            Align(
+              alignment: Alignment.centerRight,
+              child: TextButton(
+                onPressed: _busy
+                    ? null
+                    : () => Navigator.of(context).push(
+                          MaterialPageRoute(
+                            builder: (_) => const ForgotPasswordScreen(),
+                          ),
+                        ),
+                child: const Text('Forgot password?'),
+              ),
+            ),
+            const SizedBox(height: 10),
             AuthButton(
               label: 'Log in',
               loading: _loading,

@@ -1,1 +1,24 @@
-{"flutter":{"platforms":{"android":{"default":{"projectId":"vehic-alaga-log","appId":"1:433305837334:android:6f0592aecdb3259aaaba37","fileOutput":"android/app/google-services.json"}},"dart":{"lib/firebase_options.dart":{"projectId":"vehic-alaga-log","configurations":{"android":"1:433305837334:android:6f0592aecdb3259aaaba37"}}}}}}
+{
+  "flutter": {
+    "platforms": {
+      "android": {
+        "default": {
+          "projectId": "vehic-alaga-log",
+          "appId": "1:433305837334:android:6f0592aecdb3259aaaba37",
+          "fileOutput": "android/app/google-services.json"
+        }
+      },
+      "dart": {
+        "lib/firebase_options.dart": {
+          "projectId": "vehic-alaga-log",
+          "configurations": {
+            "android": "1:433305837334:android:6f0592aecdb3259aaaba37"
+          }
+        }
+      }
+    }
+  },
+  "firestore": {
+    "rules": "firestore.rules"
+  }
+}

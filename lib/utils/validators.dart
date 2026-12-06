@@ -1,3 +1,5 @@
+import '../logic/recovery_crypto.dart';
+
 /// Input validation used by the forms (returns an error text, or null if OK).
 class Validators {
   static String? required(String? value,
@@ -85,6 +87,18 @@ class Validators {
   static String? confirmPassword(String? value, String original) {
     if ((value ?? '').isEmpty) return 'Confirm your password';
     if (value != original) return 'Passwords do not match';
+    return null;
+  }
+
+  /// The answer to the recovery question (at least 3 letters or digits once
+  /// spaces and punctuation are ignored).
+  static String? securityAnswer(String? value) {
+    final text = (value ?? '').trim();
+    if (text.isEmpty) return 'Answer is required';
+    if (text.length > 60) return 'Answer must be 60 characters or less';
+    if (normalizeAnswer(text).length < 3) {
+      return 'Use at least 3 letters or numbers';
+    }
     return null;
   }
 }

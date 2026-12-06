@@ -2,8 +2,10 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:google_sign_in/google_sign_in.dart';
 
 import '../logic/account_label.dart';
+import '../logic/recovery_crypto.dart';
 import '../utils/app_exception.dart';
 import '../utils/google_config.dart';
+import 'recovery_service.dart';
 
 /// Firebase Authentication with a username and password, or with Google.
 ///
@@ -12,10 +14,16 @@ import '../utils/google_config.dart';
 /// `juan@vehic-alaga.app`). A Google account uses its real email instead.
 /// An owner can also link Google to a username account, so both ways of
 /// logging in open the same data. The only file that talks to FirebaseAuth.
+///
+/// "Forgot password" uses a recovery question picked at registration: see
+/// [RecoveryService] and `logic/recovery_crypto.dart`.
 class AuthService {
-  AuthService({FirebaseAuth? auth}) : _auth = auth ?? FirebaseAuth.instance;
+  AuthService({FirebaseAuth? auth, RecoveryService? recovery})
+      : _auth = auth ?? FirebaseAuth.instance,
+        _recovery = recovery ?? RecoveryService();
 
   final FirebaseAuth _auth;
+  final RecoveryService _recovery;
 
   static String _toEmail(String username) =>
       '${username.trim().toLowerCase()}@$usernameDomain';
@@ -39,27 +47,55 @@ class AuthService {
   bool _hasProvider(String id) =>
       _auth.currentUser?.providerData.any((p) => p.providerId == id) ?? false;
 
-  /// True only while a new account is being created. Firebase signs the new
-  /// owner in by itself, so the app ignores that sign-in and stays on the
-  /// login screen (no flash of the dashboard).
+  /// True only while a new account is being created or a forgotten password
+  /// is being reset. Firebase signs the owner in for a moment, so the app
+  /// ignores that sign-in and stays on the login screen (no flash of the
+  /// dashboard).
   static bool _registering = false;
 
   Stream<User?> get userStream => _auth
       .authStateChanges()
       .where((user) => !(_registering && user != null));
 
-  /// REGISTER: creates the account, then signs out so the owner logs in
-  /// again on the login screen to confirm.
-  Future<void> register(String username, String password) async {
+  /// REGISTER: creates the account and saves the recovery question, then signs
+  /// out so the owner logs in again on the login screen to confirm. It is all
+  /// or nothing: if the recovery question cannot be saved, the new account is
+  /// removed again, so the username is not left half-made.
+  Future<void> register(
+    String username,
+    String password, {
+    required String questionId,
+    required String answer,
+  }) async {
     _registering = true;
     try {
-      await _auth.createUserWithEmailAndPassword(
+      final created = await _auth.createUserWithEmailAndPassword(
         email: _toEmail(username),
         password: password,
       );
+      try {
+        await _recovery.save(
+          username: username,
+          questionId: questionId,
+          answer: answer,
+          password: password,
+        );
+      } catch (_) {
+        try {
+          await created.user?.delete();
+        } catch (_) {
+          // Nothing more can be done here; the owner can try again.
+        }
+        try {
+          await _auth.signOut();
+        } catch (_) {}
+        rethrow;
+      }
       await _auth.signOut();
     } on FirebaseAuthException catch (e) {
       throw AppException(_message(e));
+    } on AppException {
+      rethrow;
     } catch (_) {
       throw const AppException('Something went wrong. Please try again.');
     } finally {
@@ -79,6 +115,98 @@ class AuthService {
     } catch (_) {
       throw const AppException('Something went wrong. Please try again.');
     }
+  }
+
+  // ------------------------------------------------------- Forgot password
+
+  static const String _noQuestion =
+      'No recovery question was found for that username. Check the spelling, '
+      'or register again if this account was made before the recovery '
+      'question existed.';
+
+  /// FORGOT PASSWORD, step 1: the question this username picked.
+  Future<SecurityQuestion> recoveryQuestion(String username) async {
+    final vault = await _recovery.load(username);
+    final question = vault == null ? null : questionById(vault.questionId);
+    if (question == null) throw const AppException(_noQuestion);
+    return question;
+  }
+
+  /// FORGOT PASSWORD, step 2: a correct [answer] opens the vault, the app logs
+  /// in once with the old password, sets [newPassword], locks the new password
+  /// in a fresh vault and logs out again. The owner then logs in normally.
+  ///
+  /// Returns false when the password was changed but the vault could not be
+  /// refreshed (for example the connection dropped); the new password works
+  /// either way.
+  Future<bool> resetPassword({
+    required String username,
+    required String answer,
+    required String newPassword,
+  }) async {
+    final vault = await _recovery.load(username);
+    if (vault == null) throw const AppException(_noQuestion);
+
+    final oldPassword = await _recovery.open(vault, answer);
+    if (oldPassword == null) {
+      throw const AppException('That answer does not match. Try again.');
+    }
+
+    _registering = true;
+    try {
+      final UserCredential credential;
+      try {
+        credential = await _auth.signInWithEmailAndPassword(
+          email: _toEmail(username),
+          password: oldPassword,
+        );
+      } on FirebaseAuthException catch (e) {
+        if (e.code == 'wrong-password' || e.code == 'invalid-credential') {
+          throw const AppException(
+              'The recovery information is out of date, so the password '
+              'cannot be reset here. Log in with your latest password and '
+              'use Change password in the More tab.');
+        }
+        rethrow;
+      }
+      final user = credential.user;
+      if (user == null) {
+        throw const AppException('Something went wrong. Please try again.');
+      }
+      await user.updatePassword(newPassword);
+
+      var refreshed = true;
+      try {
+        await _recovery.save(
+          username: username,
+          questionId: vault.questionId,
+          answer: answer,
+          password: newPassword,
+        );
+      } on AppException {
+        refreshed = false;
+      }
+      return refreshed;
+    } on FirebaseAuthException catch (e) {
+      throw AppException(_resetMessage(e));
+    } on AppException {
+      rethrow;
+    } catch (_) {
+      throw const AppException('Something went wrong. Please try again.');
+    } finally {
+      // Never leave the temporary login open.
+      try {
+        if (_auth.currentUser != null) await _auth.signOut();
+      } catch (_) {}
+      _registering = false;
+    }
+  }
+
+  String _resetMessage(FirebaseAuthException e) {
+    if (e.code == 'weak-password') {
+      return 'The new password is too weak. Use at least 8 characters.';
+    }
+    return _message(e);
   }
 
   // ---------------------------------------------------------------- Google

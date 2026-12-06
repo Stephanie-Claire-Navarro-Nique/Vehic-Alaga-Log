@@ -1,9 +1,11 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../logic/recovery_crypto.dart';
 import '../services/auth_service.dart';
 import '../utils/app_exception.dart';
 import '../utils/validators.dart';
 import '../widgets/auth_scaffold.dart';
+import '../widgets/security_question_fields.dart';
 
 /// VIEW: create an account with a username and password, or with Google.
 /// After registering, the owner goes back to the login screen to log in.
@@ -20,7 +22,9 @@ class _RegisterScreenState extends State<RegisterScreen> {
   final _username = TextEditingController();
   final _password = TextEditingController();
   final _confirm = TextEditingController();
+  final _answer = TextEditingController();
 
+  String _questionId = securityQuestions.first.id;
   bool _loading = false;
   bool _googleLoading = false;
   bool _hidePassword = true;
@@ -32,6 +36,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
     _username.dispose();
     _password.dispose();
     _confirm.dispose();
+    _answer.dispose();
     super.dispose();
   }
 
@@ -41,7 +46,12 @@ class _RegisterScreenState extends State<RegisterScreen> {
     final messenger = ScaffoldMessenger.of(context);
     setState(() => _loading = true);
     try {
-      await _auth.register(_username.text, _password.text);
+      await _auth.register(
+        _username.text,
+        _password.text,
+        questionId: _questionId,
+        answer: _answer.text,
+      );
       // Success: back to the login screen to confirm with the new account.
       messenger.showSnackBar(
         const SnackBar(content: Text('Account created. Please log in.')),
@@ -121,14 +131,43 @@ class _RegisterScreenState extends State<RegisterScreen> {
             TextFormField(
               controller: _confirm,
               obscureText: _hidePassword,
-              textInputAction: TextInputAction.done,
+              textInputAction: TextInputAction.next,
               decoration: authInputDecoration(
                 context,
                 label: 'Confirm password',
                 icon: Icons.lock_reset_outlined,
               ),
               validator: (v) => Validators.confirmPassword(v, _password.text),
-              onFieldSubmitted: (_) => _busy ? null : _register(),
+            ),
+            const SizedBox(height: 24),
+            Text(
+              'Recovery question',
+              style: Theme.of(context)
+                  .textTheme
+                  .titleSmall
+                  ?.copyWith(fontWeight: FontWeight.w700),
+            ),
+            const SizedBox(height: 4),
+            Text(
+              'There is no email, so this is the only way to get back in if '
+              'you forget your password. Choose an answer only you know.',
+              style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                    color: Theme.of(context).colorScheme.onSurfaceVariant,
+                  ),
+            ),
+            const SizedBox(height: 14),
+            SecurityQuestionFields(
+              questionId: _questionId,
+              onQuestionChanged: (id) => setState(() => _questionId = id),
+              answer: _answer,
+              enabled: !_busy,
+              decoration: (label, icon, {helper}) => authInputDecoration(
+                context,
+                label: label,
+                icon: icon,
+                helper: helper,
+              ),
+              onSubmitted: () => _busy ? null : _register(),
             ),
             const SizedBox(height: 24),
             AuthButton(

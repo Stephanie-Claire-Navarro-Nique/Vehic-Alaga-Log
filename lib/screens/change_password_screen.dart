@@ -1,8 +1,10 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../logic/recovery_crypto.dart';
 import '../services/password_service.dart';
 import '../utils/app_exception.dart';
 import '../utils/validators.dart';
+import '../widgets/security_question_fields.dart';
 
 /// VIEW: change the password of the logged-in owner.
 class ChangePasswordScreen extends StatefulWidget {
@@ -18,7 +20,9 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
   final _current = TextEditingController();
   final _new = TextEditingController();
   final _confirm = TextEditingController();
+  final _answer = TextEditingController();
 
+  String _questionId = securityQuestions.first.id;
   bool _hide = true;
   bool _saving = false;
 
@@ -27,6 +31,7 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
     _current.dispose();
     _new.dispose();
     _confirm.dispose();
+    _answer.dispose();
     super.dispose();
   }
 
@@ -37,11 +42,20 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
     final navigator = Navigator.of(context);
     setState(() => _saving = true);
     try {
-      await _service.changePassword(
+      final recoverySaved = await _service.changePassword(
         currentPassword: _current.text,
         newPassword: _new.text,
+        questionId: _questionId,
+        answer: _answer.text,
       );
-      messenger.showSnackBar(const SnackBar(content: Text('Password changed.')));
+      messenger.showSnackBar(
+        SnackBar(
+          content: Text(recoverySaved
+              ? 'Password changed.'
+              : 'Password changed, but the recovery answer could not be '
+                  'saved. Change your password again later to fix it.'),
+        ),
+      );
       if (mounted) navigator.pop();
     } on AppException catch (e) {
       messenger.showSnackBar(SnackBar(content: Text(e.message)));
@@ -100,6 +114,34 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
               obscureText: _hide,
               decoration: _decoration('Confirm new password'),
               validator: (v) => Validators.confirmPassword(v, _new.text),
+            ),
+            const SizedBox(height: 24),
+            Text(
+              'Recovery question',
+              style: Theme.of(context).textTheme.titleSmall,
+            ),
+            const SizedBox(height: 4),
+            Text(
+              'Forgot password uses this. Choose the question and answer you '
+              'want to keep, and enter them again each time you change your '
+              'password.',
+              style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                    color: Theme.of(context).colorScheme.onSurfaceVariant,
+                  ),
+            ),
+            const SizedBox(height: 16),
+            SecurityQuestionFields(
+              questionId: _questionId,
+              onQuestionChanged: (id) => setState(() => _questionId = id),
+              answer: _answer,
+              enabled: !_saving,
+              decoration: (label, icon, {helper}) => InputDecoration(
+                labelText: label,
+                helperText: helper,
+                helperMaxLines: 2,
+                border: const OutlineInputBorder(),
+              ),
+              onSubmitted: () => _saving ? null : _save(),
             ),
             const SizedBox(height: 24),
             FilledButton(
