@@ -2,10 +2,12 @@ import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:flutter/foundation.dart' show ChangeNotifier;
+import 'package:flutter/services.dart' show rootBundle;
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../logic/backup_codec.dart';
 import '../logic/csv_export.dart';
+import '../logic/pdf_export.dart';
 import '../services/auth_service.dart';
 import '../services/backup_file_service.dart';
 import '../services/backup_service.dart';
@@ -21,7 +23,7 @@ class RestoreSummary {
   final int skipped;
 }
 
-/// CONTROLLER: backup, CSV export and restore.
+/// CONTROLLER: backup, CSV and PDF export, and restore.
 class BackupController extends ChangeNotifier {
   BackupController({BackupService? service, BackupFileService? files})
       : _service = service ?? BackupService(),
@@ -122,6 +124,47 @@ class BackupController extends ChangeNotifier {
       );
       return const OperationResult(
           true, 'CSV file ready. Open it in Excel or Google Sheets.');
+    } on AppException catch (e) {
+      return OperationResult(false, e.message);
+    } catch (_) {
+      return const OperationResult(
+          false, 'Something went wrong. Please try again.');
+    } finally {
+      _setBusy(null);
+    }
+  }
+
+  /// A PDF report of all service history, or of all fuel entries.
+  Future<OperationResult> exportPdf(CsvKind kind) async {
+    _setBusy('Preparing the file...');
+    try {
+      final isServices = kind == CsvKind.services;
+      final data = await _service
+          .read(['vehicles', isServices ? 'service_records' : 'fuel_logs']);
+      final names = CsvExport.vehicleNames(data['vehicles'] ?? const []);
+
+      Uint8List? logo;
+      try {
+        final asset = await rootBundle.load('assets/images/logo_title.png');
+        logo = asset.buffer.asUint8List(asset.offsetInBytes, asset.lengthInBytes);
+      } catch (_) {
+        logo = null; // the report still works without the logo
+      }
+
+      final bytes = isServices
+          ? await PdfExport.services(
+              data['service_records'] ?? const [], names, logo: logo)
+          : await PdfExport.fuel(data['fuel_logs'] ?? const [], names,
+              logo: logo);
+
+      await _files.shareFile(
+        bytes: bytes,
+        fileName: 'vehic-alaga-${isServices ? 'services' : 'fuel'}-${_stamp()}.pdf',
+        mimeType: 'application/pdf',
+        subject: isServices ? 'Service history' : 'Fuel log',
+      );
+      return const OperationResult(
+          true, 'PDF file ready. You can save, print or send it.');
     } on AppException catch (e) {
       return OperationResult(false, e.message);
     } catch (_) {

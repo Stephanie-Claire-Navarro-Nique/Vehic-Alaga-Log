@@ -55,7 +55,7 @@ class VehicleController extends ChangeNotifier {
     _subscription = _service.watchVehicles().listen(
       (list) {
         list.sort((a, b) =>
-            a.nickname.toLowerCase().compareTo(b.nickname.toLowerCase()));
+            a.vehicName.toLowerCase().compareTo(b.vehicName.toLowerCase()));
         _all = list;
         _isLoading = false;
         _error = null;

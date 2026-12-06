@@ -8,7 +8,7 @@ class Vehicle {
   const Vehicle({
     this.id,
     required this.type,
-    required this.nickname,
+    required this.vehicName,
     this.make = '',
     this.model = '',
     this.year,
@@ -21,7 +21,7 @@ class Vehicle {
 
   final String? id;
   final String type; // Motorcycle, Car, Bicycle or Other
-  final String nickname;
+  final String vehicName;
   final String make;
   final String model;
   final int? year;
@@ -45,9 +45,8 @@ class Vehicle {
     return Vehicle(
       id: doc.id,
       type: (data['type'] as String?) ?? AppConstants.typeOther,
-      nickname: (data['vehic_name'] as String?) ??
+      vehicName: (data['vehic_name'] as String?) ??
           (data['name'] as String?) ??
-          (data['nickname'] as String?) ??
           '',
       make: (data['make'] as String?) ?? '',
       model: (data['model'] as String?) ?? '',
@@ -65,7 +64,7 @@ class Vehicle {
   Map<String, dynamic> toMap() {
     return {
       'type': type,
-      'vehic_name': nickname,
+      'vehic_name': vehicName,
       'make': make,
       'model': model,
       'year': year,

@@ -29,7 +29,7 @@ class VehicleListScreen extends StatelessWidget {
     final controller = context.read<VehicleController>();
     final ok = await showConfirmDialog(
       context,
-      title: 'Archive ${vehicle.nickname}?',
+      title: 'Archive ${vehicle.vehicName}?',
       message: 'It disappears from the switcher and its reminders stop. '
           'All records are kept, and you can restore it later.',
       confirmLabel: 'Archive',
@@ -54,9 +54,9 @@ class VehicleListScreen extends StatelessWidget {
 
     final ok = await showTypeToConfirmDialog(
       context,
-      title: 'Delete ${vehicle.nickname} permanently?',
+      title: 'Delete ${vehicle.vehicName} permanently?',
       message: '$summary This cannot be undone.',
-      confirmText: vehicle.nickname,
+      confirmText: vehicle.vehicName,
     );
     if (!ok) return;
 
@@ -80,7 +80,7 @@ class VehicleListScreen extends StatelessWidget {
       ),
       body: (vehicles.isEmpty && archived.isEmpty)
           ? EmptyState(
-              icon: Icons.two_wheeler,
+              icon: Icons.directions_car,
               title: 'Add your first vehicle',
               message: 'Everything you log is saved to a vehicle.',
               actionLabel: 'Add vehicle',
@@ -94,7 +94,7 @@ class VehicleListScreen extends StatelessWidget {
                     margin:
                         const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
                     child: ListTile(
-                      title: Text(v.nickname,
+                      title: Text(v.vehicName,
                           style:
                               const TextStyle(fontWeight: FontWeight.w600)),
                       subtitle: Text(v.subtitle),
@@ -141,7 +141,7 @@ class VehicleListScreen extends StatelessWidget {
                       margin: const EdgeInsets.symmetric(
                           horizontal: 12, vertical: 4),
                       child: ListTile(
-                        title: Text(v.nickname),
+                        title: Text(v.vehicName),
                         subtitle: Text('Archived · ${v.subtitle}'),
                         trailing: Row(
                           mainAxisSize: MainAxisSize.min,

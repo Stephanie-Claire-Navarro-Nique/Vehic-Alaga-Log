@@ -25,7 +25,7 @@ class VehicleFormScreen extends StatefulWidget {
 class _VehicleFormScreenState extends State<VehicleFormScreen> {
   final _formKey = GlobalKey<FormState>();
 
-  late final TextEditingController _nickname;
+  late final TextEditingController _vehicName;
   late final TextEditingController _make;
   late final TextEditingController _model;
   late final TextEditingController _year;
@@ -42,7 +42,7 @@ class _VehicleFormScreenState extends State<VehicleFormScreen> {
     super.initState();
     final v = widget.existing;
     _type = v?.type ?? AppConstants.typeMotorcycle;
-    _nickname = TextEditingController(text: v?.nickname ?? '');
+    _vehicName = TextEditingController(text: v?.vehicName ?? '');
     _make = TextEditingController(text: v?.make ?? '');
     _model = TextEditingController(text: v?.model ?? '');
     _year = TextEditingController(text: v?.year?.toString() ?? '');
@@ -52,7 +52,7 @@ class _VehicleFormScreenState extends State<VehicleFormScreen> {
 
   @override
   void dispose() {
-    _nickname.dispose();
+    _vehicName.dispose();
     _make.dispose();
     _model.dispose();
     _year.dispose();
@@ -70,7 +70,7 @@ class _VehicleFormScreenState extends State<VehicleFormScreen> {
     final vehicle = Vehicle(
       id: widget.existing?.id,
       type: _type,
-      nickname: _nickname.text.trim(),
+      vehicName: _vehicName.text.trim(),
       make: _make.text.trim(),
       model: _model.text.trim(),
       year: yearText.isEmpty ? null : int.parse(yearText),
@@ -117,14 +117,14 @@ class _VehicleFormScreenState extends State<VehicleFormScreen> {
             ),
             const SizedBox(height: 16),
             TextFormField(
-              controller: _nickname,
+              controller: _vehicName,
               textCapitalization: TextCapitalization.words,
               decoration: const InputDecoration(
-                labelText: 'Nickname *',
+                labelText: 'Vehicle name *',
                 hintText: 'Example: Click 150',
                 border: OutlineInputBorder(),
               ),
-              validator: (v) => Validators.required(v, field: 'Nickname'),
+              validator: (v) => Validators.required(v, field: 'Vehicle name'),
             ),
             const SizedBox(height: 16),
             Row(

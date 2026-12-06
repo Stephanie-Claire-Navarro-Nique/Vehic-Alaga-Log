@@ -10,6 +10,7 @@ class CheckItem {
     this.status = CheckStatus.unchecked,
     this.note = '',
     this.fixed = false,
+    this.imageUrl,
   });
 
   final String code; // one letter, for example B
@@ -17,6 +18,9 @@ class CheckItem {
   final CheckStatus status;
   final String note; // what is wrong (for a problem)
   final bool fixed; // a problem that was marked fixed
+  final String? imageUrl; // photo of the problem (Cloudinary link), optional
+
+  bool get hasImage => imageUrl != null && imageUrl!.isNotEmpty;
 
   bool get isOpenProblem => status == CheckStatus.problem && !fixed;
 
@@ -27,6 +31,7 @@ class CheckItem {
       status: status ?? this.status,
       note: note ?? this.note,
       fixed: fixed ?? this.fixed,
+      imageUrl: imageUrl,
     );
   }
 
@@ -41,6 +46,9 @@ class CheckItem {
       ),
       note: (map['note'] as String?) ?? '',
       fixed: map['fixed'] == true,
+      imageUrl: ((map['imageUrl'] as String?) ?? '').isEmpty
+          ? null
+          : map['imageUrl'] as String?,
     );
   }
 
@@ -50,6 +58,7 @@ class CheckItem {
         'status': status.name,
         'note': note,
         'fixed': fixed,
+        'imageUrl': imageUrl,
       };
 }
 

@@ -71,7 +71,7 @@ class ServiceDetailScreen extends StatelessWidget {
                 url: record.imageUrl!, height: 220, width: double.infinity),
             const SizedBox(height: 16),
           ],
-          _DetailRow('Vehicle', vehicle?.nickname ?? 'Unknown'),
+          _DetailRow('Vehicle', vehicle?.vehicName ?? 'Unknown'),
           _DetailRow('Service', record.serviceName),
           _DetailRow('Date', Formatters.date(record.date)),
           _DetailRow(

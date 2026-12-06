@@ -34,7 +34,6 @@ class CsvExport {
       for (final v in vehicles)
         v.id: ((v.data['vehic_name'] ??
                     v.data['name'] ??
-                    v.data['nickname'] ??
                     '') as Object)
                 .toString(),
     };

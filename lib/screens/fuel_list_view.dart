@@ -52,7 +52,7 @@ class FuelListView extends StatelessWidget {
 
     if (!controller.hasAny) {
       return EmptyState(
-        icon: Icons.local_gas_station_outlined,
+        icon: Icons.local_gas_station,
         title: 'Log your first fill-up',
         message: 'Add each tank to see your km/L and fuel spending.',
         actionLabel: vehicle == null ? null : 'Add fuel',

@@ -52,7 +52,7 @@ class _HomeShellState extends State<HomeShell> {
     final Vehicle? vehicle = vehicles.active;
     if (vehicle == null) {
       return EmptyState(
-        icon: Icons.two_wheeler,
+        icon: Icons.directions_car,
         title: 'Add your first vehicle',
         message: 'Everything you log is saved to a vehicle.',
         actionLabel: 'Add vehicle',

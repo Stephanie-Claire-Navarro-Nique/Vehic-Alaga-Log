@@ -5,6 +5,7 @@ import '../controllers/check_controller.dart';
 import '../controllers/vehicle_controller.dart';
 import '../logic/checklists.dart';
 import '../models/check_session.dart';
+import '../models/vehicle.dart';
 import '../utils/formatters.dart';
 import '../widgets/empty_state.dart';
 import 'check_detail_screen.dart';
@@ -57,6 +58,19 @@ class ChecksView extends StatelessWidget {
     final checklists = Checklists.forVehicleType(vehicle.type);
     final problems = controller.openProblems;
     final sessions = controller.sessions;
+
+    // First time: nothing has been checked yet, so show one clear screen and
+    // let the user choose which checklist to start, instead of three cards.
+    if (sessions.isEmpty && problems.isEmpty) {
+      return EmptyState(
+        icon: Icons.assignment_turned_in,
+        title: 'Start your first pre-trip check',
+        message: 'Choose ${checklists.map((c) => c.name).join(', ')} '
+            'and walk around the vehicle.',
+        actionLabel: 'Choose checklist',
+        onAction: () => _chooseChecklist(context, vehicle, checklists),
+      );
+    }
 
     return ListView(
       padding: const EdgeInsets.all(16),
@@ -135,6 +149,37 @@ class ChecksView extends StatelessWidget {
       ],
     );
   }
+}
+
+/// Bottom sheet that lets the user pick one checklist, then starts the check.
+Future<void> _chooseChecklist(
+    BuildContext context, Vehicle vehicle, List<Checklist> checklists) async {
+  final picked = await showModalBottomSheet<Checklist>(
+    context: context,
+    showDragHandle: true,
+    builder: (sheetContext) => SafeArea(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+            child: Text('Choose a checklist',
+                style: Theme.of(sheetContext).textTheme.titleMedium),
+          ),
+          for (final list in checklists)
+            ListTile(
+              title: Text(list.name),
+              subtitle: Text(list.tagline),
+              trailing: const Icon(Icons.chevron_right),
+              onTap: () => Navigator.of(sheetContext).pop(list),
+            ),
+        ],
+      ),
+    ),
+  );
+  if (picked == null || !context.mounted) return;
+  openCheckRun(context, vehicle, picked);
 }
 
 class _ChecklistCard extends StatelessWidget {

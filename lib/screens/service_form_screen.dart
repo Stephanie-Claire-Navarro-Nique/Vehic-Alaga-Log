@@ -245,7 +245,7 @@ class _ServiceFormScreenState extends State<ServiceFormScreen> {
               alignment: Alignment.centerLeft,
               child: Chip(
                 avatar: const Icon(Icons.two_wheeler, size: 18),
-                label: Text(vehicle.nickname),
+                label: Text(vehicle.vehicName),
               ),
             ),
             const SizedBox(height: 12),

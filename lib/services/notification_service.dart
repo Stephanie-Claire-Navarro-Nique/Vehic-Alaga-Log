@@ -26,6 +26,7 @@ class NotificationService {
       channelDescription: 'Service due dates and document expiry',
       importance: Importance.high,
       priority: Priority.high,
+      icon: 'ic_stat_logo', // white logo in android/app/src/main/res/drawable-*
     ),
   );
 
@@ -35,7 +36,7 @@ class NotificationService {
       tzdata.initializeTimeZones();
       await _plugin.initialize(
         const InitializationSettings(
-          android: AndroidInitializationSettings('@mipmap/ic_launcher'),
+          android: AndroidInitializationSettings('ic_stat_logo'),
         ),
       );
       _ready = true;

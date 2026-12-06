@@ -6,7 +6,7 @@ import '../utils/app_exception.dart';
 import '../utils/formatters.dart';
 import '../widgets/confirm_dialog.dart';
 
-/// VIEW: back up all data to a file, export CSV, and restore from a file.
+/// VIEW: back up all data to a file, export CSV or PDF, and restore from a file.
 class BackupScreen extends StatefulWidget {
   const BackupScreen({super.key});
 
@@ -60,7 +60,7 @@ class _BackupScreenState extends State<BackupScreen> {
     if (mounted) _snack(result.message);
   }
 
-  Future<void> _export() async {
+  Future<void> _export({required bool pdf}) async {
     final kind = await showModalBottomSheet<CsvKind>(
       context: context,
       builder: (ctx) => SafeArea(
@@ -83,7 +83,9 @@ class _BackupScreenState extends State<BackupScreen> {
       ),
     );
     if (kind == null) return;
-    final result = await _controller.exportCsv(kind);
+    final result = pdf
+        ? await _controller.exportPdf(kind)
+        : await _controller.exportCsv(kind);
     if (mounted) _snack(result.message);
   }
 
@@ -171,9 +173,15 @@ class _BackupScreenState extends State<BackupScreen> {
               ),
               const SizedBox(height: 8),
               OutlinedButton.icon(
-                onPressed: busy ? null : _export,
+                onPressed: busy ? null : () => _export(pdf: false),
                 icon: const Icon(Icons.table_chart_outlined),
                 label: const Text('Export CSV'),
+              ),
+              const SizedBox(height: 8),
+              OutlinedButton.icon(
+                onPressed: busy ? null : () => _export(pdf: true),
+                icon: const Icon(Icons.picture_as_pdf_outlined),
+                label: const Text('Export PDF'),
               ),
               const SizedBox(height: 8),
               OutlinedButton.icon(

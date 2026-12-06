@@ -110,7 +110,7 @@ class ServiceListView extends StatelessWidget {
         );
       }
       return const EmptyState(
-        icon: Icons.build_circle_outlined,
+        icon: Icons.build,
         title: 'Log your first service',
         message: 'Oil changes and repairs show up here, newest first.',
       );

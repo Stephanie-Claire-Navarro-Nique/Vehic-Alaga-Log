@@ -29,7 +29,7 @@ class VehicleSwitcher extends StatelessWidget {
               for (final Vehicle v in vehicles)
                 ListTile(
                   leading: Icon(_iconFor(v.type)),
-                  title: Text(v.nickname),
+                  title: Text(v.vehicName),
                   subtitle: Text(v.subtitle),
                   trailing: v.id == active?.id
                       ? const Icon(Icons.check_circle)
@@ -79,7 +79,7 @@ class VehicleSwitcher extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         children: [
           Flexible(
-            child: Text(active.nickname, overflow: TextOverflow.ellipsis),
+            child: Text(active.vehicName, overflow: TextOverflow.ellipsis),
           ),
           const Icon(Icons.arrow_drop_down),
         ],

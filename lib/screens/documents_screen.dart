@@ -53,7 +53,7 @@ class DocumentsScreen extends StatelessWidget {
     }
     if (!controller.hasAny) {
       return EmptyState(
-        icon: Icons.description_outlined,
+        icon: Icons.description,
         title: 'Track your first document',
         message: 'Registration, insurance and license expiry dates show up here.',
         actionLabel: 'Add document',

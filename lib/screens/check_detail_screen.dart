@@ -6,6 +6,7 @@ import '../models/check_session.dart';
 import '../utils/formatters.dart';
 import '../widgets/confirm_dialog.dart';
 import '../widgets/empty_state.dart';
+import '../widgets/network_photo.dart';
 
 /// VIEW (READ and UPDATE): one saved check. A problem can be marked fixed.
 class CheckDetailScreen extends StatelessWidget {
@@ -108,7 +109,20 @@ class _ItemRow extends StatelessWidget {
         leading: Icon(icon, color: color),
         title: Text('${item.code} · ${item.label}'),
         subtitle: item.status == CheckStatus.problem
-            ? Text(item.note.isEmpty ? 'Problem' : item.note)
+            ? Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(item.note.isEmpty ? 'Problem' : item.note),
+                  if (item.hasImage) ...[
+                    const SizedBox(height: 8),
+                    NetworkPhoto(
+                      url: item.imageUrl!,
+                      height: 160,
+                      width: double.infinity,
+                    ),
+                  ],
+                ],
+              )
             : Text(item.status == CheckStatus.ok ? 'OK' : 'Not checked'),
         trailing: item.isOpenProblem
             ? OutlinedButton(onPressed: onFix, child: const Text('Mark fixed'))

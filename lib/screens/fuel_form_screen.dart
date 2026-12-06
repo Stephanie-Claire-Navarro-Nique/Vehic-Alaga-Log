@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import 'package:flutter/services.dart' show FilteringTextInputFormatter;
 import 'package:image_picker/image_picker.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
@@ -47,7 +48,6 @@ class _FuelFormScreenState extends State<FuelFormScreen> {
   late bool _fullTank;
   String? _odometerError;
   bool _saving = false;
-  bool _totalManual = false; // true once the owner types the total by hand
 
   // Photo: a new file picked now, or the link already saved on the entry.
   final CloudinaryService _cloudinary = CloudinaryService();
@@ -81,15 +81,17 @@ class _FuelFormScreenState extends State<FuelFormScreen> {
   }
 
   double? _number(String text) =>
-      double.tryParse(text.trim().replaceAll(',', ''));
+      double.tryParse(text.trim().replaceAll(RegExp(r'[^0-9.]'), ''));
 
-  /// Total cost = liters x price per liter, until the owner types a total.
+  /// Total cost = liters x price per liter. It is worked out automatically
+  /// and cannot be typed by hand.
   void _recalculateTotal() {
-    if (_totalManual) return;
     final liters = _number(_liters.text);
     final price = _number(_price.text);
-    if (liters == null || price == null) return;
-    setState(() => _total.text = (liters * price).toStringAsFixed(2));
+    setState(() {
+      _total.text =
+          (liters == null || price == null) ? '' : (liters * price).toStringAsFixed(2);
+    });
   }
 
   Future<void> _pickDate() async {
@@ -228,7 +230,7 @@ class _FuelFormScreenState extends State<FuelFormScreen> {
               alignment: Alignment.centerLeft,
               child: Chip(
                 avatar: const Icon(Icons.local_gas_station, size: 18),
-                label: Text(vehicle.nickname),
+                label: Text(vehicle.vehicName),
               ),
             ),
             const SizedBox(height: 12),
@@ -272,6 +274,9 @@ class _FuelFormScreenState extends State<FuelFormScreen> {
                       labelText: 'Liters *',
                       border: OutlineInputBorder(),
                     ),
+                    inputFormatters: [
+                      FilteringTextInputFormatter.allow(RegExp(r'[0-9.]')),
+                    ],
                     validator: FuelValidators.liters,
                     onChanged: (_) => _recalculateTotal(),
                   ),
@@ -287,6 +292,9 @@ class _FuelFormScreenState extends State<FuelFormScreen> {
                       prefixText: '₱ ',
                       border: OutlineInputBorder(),
                     ),
+                    inputFormatters: [
+                      FilteringTextInputFormatter.allow(RegExp(r'[0-9.]')),
+                    ],
                     validator: FuelValidators.pricePerLiter,
                     onChanged: (_) => _recalculateTotal(),
                   ),
@@ -296,16 +304,17 @@ class _FuelFormScreenState extends State<FuelFormScreen> {
             const SizedBox(height: 16),
             TextFormField(
               controller: _total,
-              keyboardType:
-                  const TextInputType.numberWithOptions(decimal: true),
+              readOnly: true,
               decoration: const InputDecoration(
-                labelText: 'Total cost *',
-                helperText: 'Filled in from liters and price. You can change it.',
+                labelText: 'Total cost',
+                helperText: 'Worked out automatically: liters x price per liter.',
                 prefixText: '₱ ',
                 border: OutlineInputBorder(),
+                filled: true,
               ),
-              validator: Validators.cost,
-              onChanged: (_) => _totalManual = true,
+              validator: (v) => (v ?? '').trim().isEmpty
+                  ? 'Enter the liters and price per liter first'
+                  : null,
             ),
             const SizedBox(height: 8),
             Card(

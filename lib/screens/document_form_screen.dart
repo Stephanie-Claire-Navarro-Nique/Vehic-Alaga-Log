@@ -215,7 +215,7 @@ class _DocumentFormScreenState extends State<DocumentFormScreen> {
               alignment: Alignment.centerLeft,
               child: Chip(
                 avatar: const Icon(Icons.description_outlined, size: 18),
-                label: Text(widget.vehicle.nickname),
+                label: Text(widget.vehicle.vehicName),
               ),
             ),
             const SizedBox(height: 12),

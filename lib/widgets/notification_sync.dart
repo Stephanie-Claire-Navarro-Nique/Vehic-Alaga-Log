@@ -57,7 +57,7 @@ class _NotificationSyncState extends State<NotificationSync> {
       soonDays: settings.soonDays,
     );
     final notices = planNotices(
-      vehicleName: vehicle.nickname,
+      vehicleName: vehicle.vehicName,
       rules: [
         for (final item in items)
           if (item.rule.enabled && item.rule.id != null)

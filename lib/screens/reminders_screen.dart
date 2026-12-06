@@ -58,7 +58,7 @@ class RemindersScreen extends StatelessWidget {
     if (reminders.rules.isEmpty) {
       final hasTemplates = AppConstants.templatesFor(vehicle.type).isNotEmpty;
       return EmptyState(
-        icon: Icons.notifications_none,
+        icon: Icons.notifications,
         title: 'Set up your first reminder',
         message: 'Pick a service and how often it repeats.',
         actionLabel: hasTemplates ? 'Add suggested rules' : 'Add rule',
