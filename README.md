@@ -84,7 +84,7 @@ The name blends *vehic* (vehicle), *alaga* (Filipino for "care") and *log* (reco
 
 An Android APK is available for testing:
 
-**[Download Vehic-Alaga Log APK](#)** *(replace `#` with your APK link)*
+**[Download Vehic-Alaga Log APK](https://github.com/Stephanie-Claire-Navarro-Nique/Vehic-Alaga-Log/releases/download/v1.0.0/Vehic-Alaga-Log.apk)**
 
 How to install:
 
@@ -137,8 +137,8 @@ Screens call a controller, the controller calls a service, and only the service 
 ### 1. Clone and install
 
 ```bash
-git clone https://github.com/<your-username>/vehic_alaga_log.git
-cd vehic_alaga_log
+git clone https://github.com/Stephanie-Claire-Navarro-Nique/Vehic-Alaga-Log.git
+cd Vehic-Alaga-Log
 flutter pub get
 ```
 
