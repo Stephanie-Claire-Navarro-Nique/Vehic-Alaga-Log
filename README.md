@@ -4,7 +4,7 @@
 
 # Vehic-Alaga Log
 
-**Sakay ko. Alaga ko.** A mobile vehicle maintenance and fuel log for motorcycles, cars and bicycles.
+**Sakay ko, alaga ko.** A mobile vehicle maintenance and fuel log for motorcycles, cars and bicycles.
 
 ![Flutter](https://img.shields.io/badge/Flutter-02569B?logo=flutter&logoColor=white)
 ![Dart](https://img.shields.io/badge/Dart-0175C2?logo=dart&logoColor=white)
@@ -32,7 +32,7 @@ The name blends *vehic* (vehicle), *alaga* (Filipino for "care") and *log* (reco
 - **Pre-trip checks**: BLOWBAGETS, POWDER, BLOW (ABC for bicycles, an own list for other vehicles); checklists can be added or removed. Problems stay open until marked fixed.
 - **Documents**: registration, insurance, emission and driver license dates with days-left chips and expiry warnings. The driver license is saved once for all vehicles.
 - **Dashboard and stats**: one-screen summary, monthly cost, cost by category, cost per km and km/L trend.
-- **Settings and data safety**: light, dark or system theme, due-soon limits, reminder time, and backup to JSON, export to CSV or PDF (choose a report and a date range), and restore from a file (records are added as new copies).
+- **Settings and data safety**: light, dark or system theme, due-soon limits, reminder time, editable dropdown lists (make, model, service names, document titles), and backup to JSON, export to CSV or PDF (choose a report and a date range; the PDF is a portrait report with a summary, charts, and who exported it and when), and restore from a file (records that are already saved are skipped, so only new ones are added).
 
 ## Screenshots
 
