@@ -88,7 +88,7 @@ The name blends *vehic* (vehicle), *alaga* (Filipino for "care") and *log* (reco
 
 An Android APK is available for testing:
 
-**[Download Vehic-Alaga Log APK](https://github.com/Stephanie-Claire-Navarro-Nique/Vehic-Alaga-Log/releases/download/v1.0.0/Vehic-Alaga-Log.apk)**
+**[Download Vehic-Alaga Log APK](https://github.com/Stephanie-Claire-Navarro-Nique/Vehic-Alaga-Log/releases/download/v1.1.0/Vehic-Alaga-Log.apk)**
 
 How to install:
 
