@@ -102,7 +102,7 @@ How to install:
 | Part | Technology |
 |---|---|
 | App | Flutter (Dart), Material 3 |
-| Authentication | Firebase Authentication (username/password and Google) |
+| Authentication | Firebase Authentication (username/password and Google), google_sign_in, crypto (recovery answer) |
 | Database | Cloud Firestore (offline queue) |
 | Image storage | Cloudinary (unsigned upload preset) |
 | State management | provider (ChangeNotifier controllers) |
@@ -173,7 +173,7 @@ The APK is created at `build/app/outputs/flutter-apk/app-release.apk`.
 
 ## Data and Security
 
-Every document has a `userId`, and the Firestore rules let an owner read and write only their own records. Collections: `recovery_vaults`, `vehicles`, `service_records`, `reminder_rules`, `fuel_logs`, `check_sessions`, `documents`.
+Every document has a `userId`, and the Firestore rules let an owner read and write only their own records. Collections: `recovery_vaults`, `vehicles`, `service_records`, `reminder_rules`, `fuel_logs`, `check_sessions`, `documents`, `choices` (the editable dropdown lists).
 
 Login uses a username. Firebase Authentication needs an email, so the app turns the username into a private address (`username@vehic-alaga.app`). Because there is no real email, a reset link cannot be sent. Instead, the owner picks a **recovery question** and answer at registration.
 
