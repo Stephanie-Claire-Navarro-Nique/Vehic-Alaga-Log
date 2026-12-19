@@ -10,6 +10,8 @@ import '../controllers/vehicle_controller.dart';
 import '../models/fuel_log.dart';
 import '../models/vehicle.dart';
 import '../services/cloudinary_service.dart';
+import '../services/fuel_service.dart';
+import '../services/pending_photo_service.dart';
 import '../utils/app_exception.dart';
 import '../utils/formatters.dart';
 import '../utils/fuel_validators.dart';
@@ -17,6 +19,7 @@ import '../utils/odometer_validator.dart';
 import '../utils/validators.dart';
 import '../widgets/confirm_dialog.dart';
 import '../widgets/network_photo.dart';
+import '../widgets/car_loader.dart';
 
 void openFuelForm(BuildContext context, Vehicle vehicle, {FuelLog? existing}) {
   Navigator.of(context).push(
@@ -172,16 +175,22 @@ class _FuelFormScreenState extends State<FuelFormScreen> {
     setState(() => _saving = true);
 
     // Upload a newly picked photo first. Only its link is saved in Firestore.
+    // With no internet the photo waits on the phone and uploads later.
     String? imageUrl = _imageUrl;
+    var photoWaits = false;
     if (_newPhoto != null) {
-      try {
-        imageUrl = await _cloudinary.upload(_newPhoto!);
-      } on AppException catch (e) {
-        if (!mounted) return;
-        setState(() => _saving = false);
-        ScaffoldMessenger.of(context)
-            .showSnackBar(SnackBar(content: Text(e.message)));
-        return;
+      if (await _cloudinary.canReach()) {
+        try {
+          imageUrl = await _cloudinary.upload(_newPhoto!);
+        } on AppException catch (e) {
+          if (!mounted) return;
+          setState(() => _saving = false);
+          ScaffoldMessenger.of(context)
+              .showSnackBar(SnackBar(content: Text(e.message)));
+          return;
+        }
+      } else {
+        photoWaits = true;
       }
     }
 
@@ -203,8 +212,23 @@ class _FuelFormScreenState extends State<FuelFormScreen> {
     final vehicles = context.read<VehicleController>();
     final navigator = Navigator.of(context);
     final messenger = ScaffoldMessenger.of(context);
+    final pending = context.read<PendingPhotoService>();
 
-    final result = _isEdit ? await fuel.update(log) : await fuel.create(log);
+    // A new entry whose photo waits gets its id now, so the photo can find
+    // the entry when it is finally uploaded.
+    final photoDocId = _isEdit
+        ? widget.existing!.id
+        : (photoWaits ? fuel.newId() : null);
+    final result = _isEdit
+        ? await fuel.update(log)
+        : await fuel.create(log, id: photoDocId);
+    if (result.success && photoWaits && photoDocId != null) {
+      await pending.addField(
+        collection: FuelService.collectionName,
+        docId: photoDocId,
+        file: _newPhoto!,
+      );
+    }
 
     if (result.success) {
       await vehicles.raiseOdometerIfHigher(vehicle, odometer);
@@ -212,7 +236,11 @@ class _FuelFormScreenState extends State<FuelFormScreen> {
 
     if (!mounted) return;
     setState(() => _saving = false);
-    messenger.showSnackBar(SnackBar(content: Text(result.message)));
+    messenger.showSnackBar(SnackBar(
+      content: Text(photoWaits && result.success
+          ? '${result.message} $kPhotoWaitsMessage'
+          : result.message),
+    ));
     if (result.success) navigator.pop();
   }
 
@@ -373,11 +401,7 @@ class _FuelFormScreenState extends State<FuelFormScreen> {
             FilledButton(
               onPressed: _saving ? null : _submit,
               child: _saving
-                  ? const SizedBox(
-                      height: 20,
-                      width: 20,
-                      child: CircularProgressIndicator(strokeWidth: 2),
-                    )
+                  ? const CarLoader()
                   : Text(_isEdit ? 'Save changes' : 'Save fuel'),
             ),
           ],

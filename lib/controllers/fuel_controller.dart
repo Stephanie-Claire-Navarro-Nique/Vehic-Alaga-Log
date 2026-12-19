@@ -105,8 +105,11 @@ class FuelController extends ChangeNotifier {
     notifyListeners();
   }
 
-  Future<OperationResult> create(FuelLog log) =>
-      runWrite(() => _service.create(log), 'Fuel added.');
+  /// An id made on the phone, for an entry whose photo has to wait.
+  String newId() => _service.newId();
+
+  Future<OperationResult> create(FuelLog log, {String? id}) =>
+      runWrite(() => _service.create(log, id: id), 'Fuel added.');
 
   Future<OperationResult> update(FuelLog log) =>
       runWrite(() => _service.update(log), 'Fuel entry updated.');

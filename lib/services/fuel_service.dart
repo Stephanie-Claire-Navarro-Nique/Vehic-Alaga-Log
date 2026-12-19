@@ -47,9 +47,14 @@ class FuelService {
     });
   }
 
-  // CREATE
-  Future<bool> create(FuelLog log) {
-    return guardWrite(() => _collection.add({
+  /// A new id, made on the phone. A photo that waits for the internet uses
+  /// it to find its entry later.
+  String newId() => _collection.doc().id;
+
+  // CREATE ([id] only when the caller made it with [newId])
+  Future<bool> create(FuelLog log, {String? id}) {
+    final ref = id == null ? _collection.doc() : _collection.doc(id);
+    return guardWrite(() => ref.set({
           ...log.toMap(),
           'userId': _uid,
           'createdAt': FieldValue.serverTimestamp(),

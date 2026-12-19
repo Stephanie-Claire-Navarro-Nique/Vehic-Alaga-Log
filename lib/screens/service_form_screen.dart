@@ -4,12 +4,13 @@ import 'package:image_picker/image_picker.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
-import '../controllers/reminder_controller.dart';
 import '../controllers/service_controller.dart';
 import '../controllers/vehicle_controller.dart';
+import '../logic/service_odometer_rules.dart';
 import '../models/service_record.dart';
 import '../models/vehicle.dart';
 import '../services/cloudinary_service.dart';
+import '../services/pending_photo_service.dart';
 import '../utils/app_constants.dart';
 import '../utils/app_exception.dart';
 import '../utils/formatters.dart';
@@ -17,6 +18,8 @@ import '../utils/odometer_validator.dart';
 import '../utils/validators.dart';
 import '../widgets/confirm_dialog.dart';
 import '../widgets/network_photo.dart';
+import '../widgets/car_loader.dart';
+import '../widgets/choice_field.dart';
 
 void openServiceForm(
   BuildContext context,
@@ -152,46 +155,78 @@ class _ServiceFormScreenState extends State<ServiceFormScreen> {
         ? int.parse(odometerText)
         : null;
 
-    // A back-dated service may have a lower odometer than the vehicle now has.
-    final now = DateTime.now();
-    final today = DateTime(now.year, now.month, now.day);
-    final isBackDated =
-        DateTime(_date.year, _date.month, _date.day).isBefore(today);
+    // Back-dated or edited services must fit between their neighbors by date.
+    final isBackDated = ServiceOdometerRules.isBackDated(_date, DateTime.now());
 
-    if (odometer != null && !isBackDated && !_isEdit) {
-      final check = OdometerValidator.check(
-          newReading: odometer, current: vehicle.odometer);
-      if (check == OdometerCheck.tooLow) {
-        setState(() => _odometerError =
-            'Lower than your last reading (${Formatters.km(vehicle.odometer)}). '
-            'If this is an older service, change the date.');
-        return;
-      }
-      if (check == OdometerCheck.bigJump) {
-        final ok = await showConfirmDialog(
-          context,
-          title: 'Big jump. Is this right?',
-          message: 'This is ${Formatters.km(odometer - vehicle.odometer)} more '
-              'than your last reading. A typed extra digit is easy to miss.',
-          confirmLabel: 'Yes, save',
+    if (odometer != null) {
+      if (isBackDated || _isEdit) {
+        final others = context
+            .read<ServiceController>()
+            .allRecords
+            .where((r) => r.id != widget.existing?.id && r.odometer != null)
+            .map((r) => OdometerPoint(r.date, r.odometer!))
+            .toList();
+        final found = ServiceOdometerRules.check(
+          reading: odometer,
+          date: _date,
+          others: others,
+          vehicleOdometer: isBackDated ? vehicle.odometer : null,
         );
-        if (!ok || !mounted) return;
+        if (!found.ok) {
+          final km = Formatters.km(found.limit!);
+          setState(() => _odometerError = switch (found.problem) {
+                ServiceOdometerProblem.belowPrevious =>
+                  'Lower than an older service ($km). '
+                      'Check the number or the date.',
+                ServiceOdometerProblem.aboveNext =>
+                  'Higher than a newer service ($km). '
+                      'Check the number or the date.',
+                _ => "Higher than the vehicle's current odometer ($km). "
+                    'Update the odometer first, or check the number.',
+              });
+          return;
+        }
+      } else {
+        final check = OdometerValidator.check(
+            newReading: odometer, current: vehicle.odometer);
+        if (check == OdometerCheck.tooLow) {
+          setState(() => _odometerError =
+              'Lower than your last reading (${Formatters.km(vehicle.odometer)}). '
+              'If this is an older service, change the date.');
+          return;
+        }
+        if (check == OdometerCheck.bigJump) {
+          final ok = await showConfirmDialog(
+            context,
+            title: 'Big jump. Is this right?',
+            message: 'This is ${Formatters.km(odometer - vehicle.odometer)} more '
+                'than your last reading. A typed extra digit is easy to miss.',
+            confirmLabel: 'Yes, save',
+          );
+          if (!ok || !mounted) return;
+        }
       }
     }
 
     setState(() => _saving = true);
 
     // Upload a newly picked photo first. Only its link is saved in Firestore.
+    // With no internet the photo waits on the phone and uploads later.
     String? imageUrl = _imageUrl;
+    var photoWaits = false;
     if (_newPhoto != null) {
-      try {
-        imageUrl = await _cloudinary.upload(_newPhoto!);
-      } on AppException catch (e) {
-        if (!mounted) return;
-        setState(() => _saving = false);
-        ScaffoldMessenger.of(context)
-            .showSnackBar(SnackBar(content: Text(e.message)));
-        return;
+      if (await _cloudinary.canReach()) {
+        try {
+          imageUrl = await _cloudinary.upload(_newPhoto!);
+        } on AppException catch (e) {
+          if (!mounted) return;
+          setState(() => _saving = false);
+          ScaffoldMessenger.of(context)
+              .showSnackBar(SnackBar(content: Text(e.message)));
+          return;
+        }
+      } else {
+        photoWaits = true;
       }
     }
 
@@ -213,27 +248,41 @@ class _ServiceFormScreenState extends State<ServiceFormScreen> {
     final vehicles = context.read<VehicleController>();
     final navigator = Navigator.of(context);
     final messenger = ScaffoldMessenger.of(context);
+    final pending = context.read<PendingPhotoService>();
 
-    final result =
-        _isEdit ? await services.update(record) : await services.create(record);
+    // A new entry whose photo waits gets its id now, so the photo can find
+    // the entry when it is finally uploaded.
+    final photoDocId = _isEdit
+        ? widget.existing!.id
+        : (photoWaits ? services.newId() : null);
+    final result = _isEdit
+        ? await services.update(record)
+        : await services.create(record, id: photoDocId);
+    if (result.success && photoWaits && photoDocId != null) {
+      await pending.addField(
+        collection: AppConstants.recordsCollection,
+        docId: photoDocId,
+        file: _newPhoto!,
+      );
+    }
 
-    if (result.success && odometer != null) {
+    if (result.success && odometer != null && !isBackDated) {
       await vehicles.raiseOdometerIfHigher(vehicle, odometer);
     }
 
     if (!mounted) return;
     setState(() => _saving = false);
-    messenger.showSnackBar(SnackBar(content: Text(result.message)));
+    messenger.showSnackBar(SnackBar(
+      content: Text(photoWaits && result.success
+          ? '${result.message} $kPhotoWaitsMessage'
+          : result.message),
+    ));
     if (result.success) navigator.pop();
   }
 
   @override
   Widget build(BuildContext context) {
     final vehicle = widget.vehicle;
-    final rules = context.watch<ReminderController>().rules;
-    final suggestions = rules.isNotEmpty
-        ? [for (final r in rules) r.serviceName]
-        : AppConstants.serviceSuggestions(vehicle.type);
     return Scaffold(
       appBar: AppBar(title: Text(_isEdit ? 'Edit service' : 'Add service')),
       body: Form(
@@ -249,25 +298,12 @@ class _ServiceFormScreenState extends State<ServiceFormScreen> {
               ),
             ),
             const SizedBox(height: 12),
-            TextFormField(
+            ChoiceField(
               controller: _service,
-              textCapitalization: TextCapitalization.sentences,
-              decoration: const InputDecoration(
-                labelText: 'Service name *',
-                border: OutlineInputBorder(),
-              ),
+              label: 'Service name *',
+              kind: 'service',
+              scope: vehicle.type,
               validator: (v) => Validators.required(v, field: 'Service name'),
-            ),
-            const SizedBox(height: 8),
-            Wrap(
-              spacing: 8,
-              children: [
-                for (final name in suggestions)
-                  ActionChip(
-                    label: Text(name),
-                    onPressed: () => setState(() => _service.text = name),
-                  ),
-              ],
             ),
             const SizedBox(height: 16),
             InkWell(
@@ -381,11 +417,7 @@ class _ServiceFormScreenState extends State<ServiceFormScreen> {
             FilledButton(
               onPressed: _saving ? null : _submit,
               child: _saving
-                  ? const SizedBox(
-                      height: 20,
-                      width: 20,
-                      child: CircularProgressIndicator(strokeWidth: 2),
-                    )
+                  ? const CarLoader()
                   : Text(_isEdit ? 'Save changes' : 'Save service'),
             ),
           ],

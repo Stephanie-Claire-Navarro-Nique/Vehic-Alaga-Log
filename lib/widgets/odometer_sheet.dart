@@ -8,6 +8,7 @@ import '../utils/odometer_validator.dart';
 import '../utils/validators.dart';
 import 'confirm_dialog.dart';
 import 'odometer_reset_dialog.dart';
+import 'car_loader.dart';
 
 /// Quick sheet to type the current odometer reading.
 Future<void> showOdometerSheet(BuildContext context, Vehicle vehicle) {
@@ -133,11 +134,7 @@ class _OdometerSheetState extends State<_OdometerSheet> {
                 child: FilledButton(
                   onPressed: _saving ? null : _save,
                   child: _saving
-                      ? const SizedBox(
-                          height: 20,
-                          width: 20,
-                          child: CircularProgressIndicator(strokeWidth: 2),
-                        )
+                      ? const CarLoader()
                       : const Text('Save'),
                 ),
               ),

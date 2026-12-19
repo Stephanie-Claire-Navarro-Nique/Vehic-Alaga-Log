@@ -7,6 +7,9 @@ class RuleTemplate {
 }
 
 class AppConstants {
+  /// Long lists (services, fuel, past checks) show this many at a time.
+  static const int pageSize = 15;
+
   static const String rulesCollection = 'reminder_rules';
 
   // Cloudinary (photos). Fill in your own values from the Cloudinary dashboard.

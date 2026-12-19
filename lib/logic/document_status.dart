@@ -17,6 +17,15 @@ class DocumentTypes {
     other,
   ];
 
+  /// The papers that belong to a vehicle. The driver license is not one of
+  /// them: it belongs to the owner and is saved once for all vehicles.
+  static const List<String> forVehicles = [
+    registration,
+    insurance,
+    emission,
+    other,
+  ];
+
   /// A ready-made title for each type ("Other" has none).
   static String defaultTitle(String type) {
     switch (type) {
@@ -32,6 +41,23 @@ class DocumentTypes {
         return '';
     }
   }
+
+  /// The type that goes with a title. Any other title is "Other".
+  static String typeForTitle(String title) {
+    for (final t in forVehicles) {
+      final known = defaultTitle(t);
+      if (known.isNotEmpty && known == title) return t;
+    }
+    return other;
+  }
+
+  /// Titles of the papers a vehicle does not keep. They are left out of its
+  /// dropdown. [keptTypes] are the document types the vehicle tracks.
+  static Set<String> hiddenTitles(List<String> keptTypes) => {
+        for (final t in forVehicles)
+          if (!keptTypes.contains(t) && defaultTitle(t).isNotEmpty)
+            defaultTitle(t),
+      };
 }
 
 class DocumentStatus {

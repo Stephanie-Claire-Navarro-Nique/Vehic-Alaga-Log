@@ -3,6 +3,8 @@ import 'package:material_ui/material_ui.dart';
 import '../logic/recovery_crypto.dart';
 import '../services/auth_service.dart';
 import '../utils/app_exception.dart';
+import '../utils/birthday_input.dart';
+import '../widgets/date_pickers.dart';
 import '../utils/validators.dart';
 import '../widgets/auth_scaffold.dart';
 
@@ -142,10 +144,20 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
               const SizedBox(height: 14),
               TextFormField(
                 controller: _answer,
+                readOnly: question.id == 'birthday',
+                onTap: question.id == 'birthday' && !_loading
+                    ? () => pickBirthday(context, _answer)
+                    : null,
                 enabled: !_loading,
                 autocorrect: false,
                 enableSuggestions: false,
                 textInputAction: TextInputAction.next,
+                keyboardType: question.id == 'birthday'
+                    ? TextInputType.number
+                    : TextInputType.text,
+                inputFormatters: question.id == 'birthday'
+                    ? [BirthdayInputFormatter()]
+                    : null,
                 decoration: authInputDecoration(
                   context,
                   label: 'Your answer',

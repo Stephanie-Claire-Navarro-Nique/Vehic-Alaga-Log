@@ -1,7 +1,9 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../logic/recovery_crypto.dart';
+import '../utils/birthday_input.dart';
 import '../utils/validators.dart';
+import 'date_pickers.dart';
 
 /// Builds the look of a field, so the Register screen (rounded, filled) and
 /// the Change password screen (plain outline) can each use their own style.
@@ -38,6 +40,7 @@ class SecurityQuestionFields extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final question = questionById(questionId) ?? securityQuestions.first;
+    final isBirthday = question.id == 'birthday';
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -53,7 +56,11 @@ class SecurityQuestionFields extends StatelessWidget {
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(16),
               ),
-              onSelected: onQuestionChanged,
+              onSelected: (id) {
+                // An answer to the old question does not fit the new one.
+                if (id != question.id) answer.clear();
+                onQuestionChanged(id);
+              },
               itemBuilder: (context) => [
                 for (final q in securityQuestions)
                   PopupMenuItem<String>(
@@ -85,15 +92,21 @@ class SecurityQuestionFields extends StatelessWidget {
         TextFormField(
           controller: answer,
           enabled: enabled,
+          readOnly: isBirthday,
+          onTap: isBirthday && enabled
+              ? () => pickBirthday(context, answer)
+              : null,
           autocorrect: false,
           enableSuggestions: false,
           textInputAction: TextInputAction.done,
+          keyboardType: isBirthday ? TextInputType.number : TextInputType.text,
+          inputFormatters: isBirthday ? [BirthdayInputFormatter()] : null,
           decoration: decoration(
             'Your answer',
             Icons.question_answer_outlined,
             helper: question.hint ?? 'You will need it if you forget your password',
           ),
-          validator: Validators.securityAnswer,
+          validator: isBirthday ? birthdayError : Validators.securityAnswer,
           onFieldSubmitted: onSubmitted == null ? null : (_) => onSubmitted!(),
         ),
       ],

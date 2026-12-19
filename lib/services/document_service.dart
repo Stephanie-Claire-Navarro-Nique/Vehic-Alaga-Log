@@ -28,14 +28,13 @@ class DocumentService {
     return user.uid;
   }
 
-  // READ: a live list for one vehicle, the soonest expiry first. Sorted here,
-  // so no composite Firestore index is needed.
-  Stream<List<VehicleDocument>> watchForVehicle(String vehicleId) {
+  // READ: a live list of all the owner's documents, the soonest expiry first.
+  // Sorted here, so no composite Firestore index is needed.
+  Stream<List<VehicleDocument>> watchAll() {
     final uid = _auth.currentUser?.uid;
     if (uid == null) return Stream.value(<VehicleDocument>[]);
     return _collection
         .where('userId', isEqualTo: uid)
-        .where('vehicleId', isEqualTo: vehicleId)
         .snapshots()
         .map((snapshot) {
       final list = snapshot.docs.map(VehicleDocument.fromDoc).toList();
@@ -44,9 +43,14 @@ class DocumentService {
     });
   }
 
-  // CREATE
-  Future<bool> create(VehicleDocument document) {
-    return guardWrite(() => _collection.add({
+  /// A new id, made on the phone. A photo that waits for the internet uses
+  /// it to find its entry later.
+  String newId() => _collection.doc().id;
+
+  // CREATE ([id] only when the caller made it with [newId])
+  Future<bool> create(VehicleDocument document, {String? id}) {
+    final ref = id == null ? _collection.doc() : _collection.doc(id);
+    return guardWrite(() => ref.set({
           ...document.toMap(),
           'userId': _uid,
           'createdAt': FieldValue.serverTimestamp(),

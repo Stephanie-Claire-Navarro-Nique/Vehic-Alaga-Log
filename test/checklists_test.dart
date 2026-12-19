@@ -1,6 +1,8 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:vehic_alaga_log/logic/check_prefill.dart';
 import 'package:vehic_alaga_log/logic/checklists.dart';
 import 'package:vehic_alaga_log/models/check_session.dart';
+import 'package:vehic_alaga_log/models/vehicle.dart';
 import 'package:vehic_alaga_log/utils/app_constants.dart';
 
 void main() {
@@ -48,5 +50,58 @@ void main() {
     );
     expect(fixed.problemCount, 1);
     expect(fixed.openProblemCount, 0);
+  });
+
+  CheckSession sessionOf(String checklist, DateTime date, List<CheckItem> items) =>
+      CheckSession(
+          vehicleId: 'v1', checklist: checklist, date: date, items: items);
+
+  test('same component is copied from another checklist done today', () {
+    final today = DateTime(2026, 12, 13, 9);
+    final blowbagets = sessionOf('BLOWBAGETS', today, const [
+      CheckItem(code: 'L', label: 'Lights', status: CheckStatus.problem, note: 'Left signal dim'),
+      CheckItem(code: 'W', label: 'Water', status: CheckStatus.ok),
+    ]);
+    final lights = CheckPrefill.carryOver(
+        label: 'Lights',
+        currentChecklist: 'BLOW',
+        sessions: [blowbagets],
+        now: DateTime(2026, 12, 13, 15));
+    expect(lights!.item.status, CheckStatus.problem);
+    expect(lights.item.note, 'Left signal dim');
+    expect(lights.fromChecklist, 'BLOWBAGETS');
+
+    final water = CheckPrefill.carryOver(
+        label: 'water',
+        currentChecklist: 'POWDER',
+        sessions: [blowbagets],
+        now: today);
+    expect(water!.item.status, CheckStatus.ok);
+  });
+
+  test('nothing is copied from another day, the same checklist or a fixed problem', () {
+    final yesterday = sessionOf('BLOWBAGETS', DateTime(2026, 12, 12), const [
+      CheckItem(code: 'W', label: 'Water', status: CheckStatus.ok),
+    ]);
+    final fixed = sessionOf('BLOWBAGETS', DateTime(2026, 12, 13), const [
+      CheckItem(code: 'L', label: 'Lights', status: CheckStatus.problem, fixed: true),
+    ]);
+    final now = DateTime(2026, 12, 13, 10);
+    expect(CheckPrefill.carryOver(label: 'Water', currentChecklist: 'BLOW', sessions: [yesterday], now: now), isNull);
+    expect(CheckPrefill.carryOver(label: 'Lights', currentChecklist: 'BLOW', sessions: [fixed], now: now), isNull);
+    expect(CheckPrefill.carryOver(label: 'Lights', currentChecklist: 'BLOWBAGETS', sessions: [fixed], now: now), isNull);
+  });
+
+  test('an Other vehicle is checked only for what the owner added', () {
+    const empty = Vehicle(type: AppConstants.typeOther, vehicName: 'Cart');
+    expect(Checklists.forVehicle(empty), isEmpty);
+
+    const cart = Vehicle(
+      type: AppConstants.typeOther,
+      vehicName: 'Cart',
+      checkItems: ['Horn', 'Tires'],
+    );
+    final list = Checklists.forVehicle(cart).single;
+    expect(list.items.map((i) => i.label), ['Horn', 'Tires']);
   });
 }

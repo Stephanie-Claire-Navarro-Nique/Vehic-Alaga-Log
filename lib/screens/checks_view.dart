@@ -6,10 +6,14 @@ import '../controllers/vehicle_controller.dart';
 import '../logic/checklists.dart';
 import '../models/check_session.dart';
 import '../models/vehicle.dart';
+import '../utils/app_constants.dart';
 import '../utils/formatters.dart';
 import '../widgets/empty_state.dart';
+import '../widgets/paged_list.dart';
+import '../widgets/tire_loader.dart';
 import 'check_detail_screen.dart';
 import 'check_run_screen.dart';
+import 'checklist_editor_screen.dart';
 
 /// A full screen with the checks, opened from the Home tab.
 class ChecksScreen extends StatelessWidget {
@@ -43,7 +47,7 @@ class ChecksView extends StatelessWidget {
       );
     }
     if (controller.isLoading) {
-      return const Center(child: CircularProgressIndicator());
+      return const Center(child: TireLoader());
     }
     if (controller.error != null) {
       return EmptyState(
@@ -55,20 +59,35 @@ class ChecksView extends StatelessWidget {
       );
     }
 
-    final checklists = Checklists.forVehicleType(vehicle.type);
+    final checklists = Checklists.forVehicle(vehicle);
+    final isOther = vehicle.type == AppConstants.typeOther;
     final problems = controller.openProblems;
     final sessions = controller.sessions;
 
     // First time: nothing has been checked yet, so show one clear screen and
     // let the user choose which checklist to start, instead of three cards.
-    if (sessions.isEmpty && problems.isEmpty) {
+    if (isOther && checklists.isEmpty && sessions.isEmpty) {
+      return EmptyState(
+        icon: Icons.checklist,
+        title: 'Make your own checklist',
+        message: 'Choose what to check on ${vehicle.vehicName}.',
+        actionLabel: 'Set up checklist',
+        onAction: () => openChecklistEditor(context, vehicle),
+      );
+    }
+
+    if (!isOther && sessions.isEmpty && problems.isEmpty) {
       return EmptyState(
         icon: Icons.assignment_turned_in,
         title: 'Start your first pre-trip check',
-        message: 'Choose ${checklists.map((c) => c.name).join(', ')} '
-            'and walk around the vehicle.',
-        actionLabel: 'Choose checklist',
-        onAction: () => _chooseChecklist(context, vehicle, checklists),
+        message: checklists.length == 1
+            ? 'Run ${checklists.first.name} and walk around the vehicle.'
+            : 'Choose the checklist you want to use. You can add more later.',
+        actionLabel:
+            checklists.length == 1 ? 'Start check' : 'Choose checklist',
+        onAction: () => checklists.length == 1
+            ? openCheckRun(context, vehicle, checklists.first)
+            : _chooseChecklist(context, vehicle, checklists),
       );
     }
 
@@ -82,6 +101,26 @@ class ChecksView extends StatelessWidget {
             checklist: list,
             last: controller.lastSessionOf(list.name),
             onTap: () => openCheckRun(context, vehicle, list),
+          ),
+        if (isOther)
+          Align(
+            alignment: Alignment.centerLeft,
+            child: TextButton.icon(
+              onPressed: () => openChecklistEditor(context, vehicle),
+              icon: const Icon(Icons.edit_outlined),
+              label: Text(checklists.isEmpty
+                  ? 'Set up checklist'
+                  : 'Edit checklist'),
+            ),
+          ),
+        if (!isOther && Checklists.forVehicleType(vehicle.type).length > 1)
+          Align(
+            alignment: Alignment.centerLeft,
+            child: TextButton.icon(
+              onPressed: () => _manageChecklists(context, vehicle),
+              icon: const Icon(Icons.tune),
+              label: const Text('Add or remove checklists'),
+            ),
           ),
         const SizedBox(height: 16),
         Text('Open problems', style: theme.textTheme.labelLarge),
@@ -133,19 +172,27 @@ class ChecksView extends StatelessWidget {
             ),
           )
         else
-          for (final s in sessions)
-            Card(
-              child: ListTile(
-                title: Text('${s.checklist} · ${Formatters.date(s.date)}'),
-                subtitle: Text('${s.checkedCount} of ${s.items.length} checked'),
-                trailing: _ResultChip(session: s),
-                onTap: () => Navigator.of(context).push(
-                  MaterialPageRoute(
-                    builder: (_) => CheckDetailScreen(sessionId: s.id!),
+          PagedList(
+            total: sessions.length,
+            builder: (context, visible, footer) => Column(
+              children: [
+                for (final s in sessions.take(visible))
+                Card(
+                  child: ListTile(
+                    title: Text('${s.checklist} · ${Formatters.date(s.date)}'),
+                    subtitle: Text('${s.checkedCount} of ${s.items.length} checked'),
+                    trailing: _ResultChip(session: s),
+                    onTap: () => Navigator.of(context).push(
+                      MaterialPageRoute(
+                        builder: (_) => CheckDetailScreen(sessionId: s.id!),
+                      ),
+                    ),
                   ),
                 ),
-              ),
+                ?footer,
+              ],
             ),
+          ),
       ],
     );
   }
@@ -179,7 +226,61 @@ Future<void> _chooseChecklist(
     ),
   );
   if (picked == null || !context.mounted) return;
+  // The first pick becomes this vehicle's only checklist. Not awaited, so the
+  // check opens at once, even on a slow connection.
+  context.read<VehicleController>().updateChecklists(vehicle, [picked.name]);
   openCheckRun(context, vehicle, picked);
+}
+
+/// Lets the owner tick the checklists to keep. At least one stays ticked.
+Future<void> _manageChecklists(BuildContext context, Vehicle vehicle) async {
+  final all = Checklists.forVehicleType(vehicle.type);
+  final chosen = {for (final c in Checklists.forVehicle(vehicle)) c.name};
+  final saved = await showDialog<bool>(
+    context: context,
+    builder: (dialogContext) => StatefulBuilder(
+      builder: (dialogContext, setState) => AlertDialog(
+        title: const Text('Your checklists'),
+        content: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              for (final list in all)
+                CheckboxListTile(
+                  contentPadding: EdgeInsets.zero,
+                  title: Text(list.name),
+                  subtitle: Text(list.tagline),
+                  value: chosen.contains(list.name),
+                  onChanged: (v) => setState(() => v == true
+                      ? chosen.add(list.name)
+                      : chosen.remove(list.name)),
+                ),
+            ],
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: chosen.isEmpty
+                ? null
+                : () => Navigator.of(dialogContext).pop(true),
+            child: const Text('Save'),
+          ),
+        ],
+      ),
+    ),
+  );
+  if (saved != true || !context.mounted) return;
+  final messenger = ScaffoldMessenger.of(context);
+  final result =
+      await context.read<VehicleController>().updateChecklists(vehicle, [
+    for (final list in all)
+      if (chosen.contains(list.name)) list.name,
+  ]);
+  messenger.showSnackBar(SnackBar(content: Text(result.message)));
 }
 
 class _ChecklistCard extends StatelessWidget {
@@ -224,7 +325,8 @@ class _ChecklistCard extends StatelessWidget {
                 ],
               ),
               const SizedBox(height: 6),
-              if (checklist.items.length >= 8)
+              if (checklist.items.length >= 8 &&
+                  checklist.name != Checklists.customName)
                 // A long checklist shows its letters, colored by the last check.
                 Wrap(
                   spacing: 4,

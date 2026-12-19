@@ -14,7 +14,7 @@ void main() {
   });
 
   test('the services PDF is a real PDF file', () async {
-    final bytes = await PdfExport.services(
+    final bytes = await PdfExport.report([PdfExport.services(
       [
         BackupDoc('s1', {
           'vehicleId': 'v1',
@@ -27,13 +27,12 @@ void main() {
         }),
       ],
       {'v1': 'Click 150'},
-      createdAt: DateTime(2026, 12, 6),
-    );
+    )], createdAt: DateTime(2026, 12, 6));
     expect(ascii.decode(bytes.sublist(0, 4)), '%PDF');
   });
 
   test('the fuel PDF works even with no entries', () async {
-    final bytes = await PdfExport.fuel(const [], const {});
+    final bytes = await PdfExport.report([PdfExport.fuel(const [], const {})]);
     expect(ascii.decode(bytes.sublist(0, 4)), '%PDF');
   });
 }

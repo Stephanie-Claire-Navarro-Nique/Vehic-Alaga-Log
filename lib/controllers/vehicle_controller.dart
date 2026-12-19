@@ -87,6 +87,16 @@ class VehicleController extends ChangeNotifier {
   Future<OperationResult> update(Vehicle vehicle) =>
       runWrite(() => _service.update(vehicle), 'Vehicle updated.');
 
+  Future<OperationResult> updateCheckItems(
+          Vehicle vehicle, List<String> items) =>
+      runWrite(() => _service.updateCheckItems(vehicle.id!, List.of(items)),
+          'Checklist saved.');
+
+  Future<OperationResult> updateChecklists(
+          Vehicle vehicle, List<String> names) =>
+      runWrite(() => _service.updateChecklists(vehicle.id!, names),
+          'Checklists saved.');
+
   Future<OperationResult> archive(Vehicle vehicle) =>
       runWrite(() => _service.setArchived(vehicle.id!, true),
           'Vehicle archived. Its records are kept.');

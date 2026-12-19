@@ -44,9 +44,22 @@ class ServiceRecordService {
     });
   }
 
-  // CREATE
-  Future<bool> create(ServiceRecord record) {
-    return guardWrite(() => _collection.add({
+  /// The records of all the owner's vehicles (used for notifications).
+  Stream<List<ServiceRecord>> watchAll() {
+    final uid = _auth.currentUser?.uid;
+    if (uid == null) return Stream.value(<ServiceRecord>[]);
+    return _collection.where('userId', isEqualTo: uid).snapshots().map(
+        (snapshot) => snapshot.docs.map(ServiceRecord.fromDoc).toList());
+  }
+
+  /// A new id, made on the phone. A photo that waits for the internet uses
+  /// it to find its entry later.
+  String newId() => _collection.doc().id;
+
+  // CREATE ([id] only when the caller made it with [newId])
+  Future<bool> create(ServiceRecord record, {String? id}) {
+    final ref = id == null ? _collection.doc() : _collection.doc(id);
+    return guardWrite(() => ref.set({
           ...record.toMap(),
           'userId': _uid,
           'createdAt': FieldValue.serverTimestamp(),

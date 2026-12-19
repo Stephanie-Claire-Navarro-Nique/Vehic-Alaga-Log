@@ -6,6 +6,8 @@ import '../models/reminder_rule.dart';
 import '../models/vehicle.dart';
 import '../utils/validators.dart';
 import '../widgets/confirm_dialog.dart';
+import '../widgets/car_loader.dart';
+import '../widgets/choice_field.dart';
 
 void openRuleForm(BuildContext context, Vehicle vehicle,
     [ReminderRule? existing]) {
@@ -121,14 +123,11 @@ class _RuleFormScreenState extends State<RuleFormScreen> {
         child: ListView(
           padding: const EdgeInsets.all(16),
           children: [
-            TextFormField(
+            ChoiceField(
               controller: _name,
-              textCapitalization: TextCapitalization.sentences,
-              decoration: const InputDecoration(
-                labelText: 'Service name *',
-                helperText: 'Must match the name used when logging a service.',
-                border: OutlineInputBorder(),
-              ),
+              label: 'Service name *',
+              kind: 'service',
+              scope: widget.vehicle.type,
               validator: (v) => Validators.required(v, field: 'Service name'),
             ),
             const SizedBox(height: 16),
@@ -171,11 +170,7 @@ class _RuleFormScreenState extends State<RuleFormScreen> {
             FilledButton(
               onPressed: _saving ? null : _save,
               child: _saving
-                  ? const SizedBox(
-                      height: 20,
-                      width: 20,
-                      child: CircularProgressIndicator(strokeWidth: 2),
-                    )
+                  ? const CarLoader()
                   : const Text('Save'),
             ),
             if (_isEdit) ...[

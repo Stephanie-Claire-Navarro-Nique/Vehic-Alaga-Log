@@ -2,9 +2,11 @@ import 'package:material_ui/material_ui.dart';
 
 import '../controllers/backup_controller.dart';
 import '../logic/backup_codec.dart';
+import '../logic/export_period.dart';
 import '../utils/app_exception.dart';
 import '../utils/formatters.dart';
 import '../widgets/confirm_dialog.dart';
+import '../widgets/car_loader.dart';
 
 /// VIEW: back up all data to a file, export CSV or PDF, and restore from a file.
 class BackupScreen extends StatefulWidget {
@@ -52,6 +54,8 @@ class _BackupScreenState extends State<BackupScreen> {
       _plural(c['check_sessions'] ?? 0, 'check', 'checks'),
       _plural(c['reminder_rules'] ?? 0, 'reminder rule', 'reminder rules'),
       _plural(c['documents'] ?? 0, 'document', 'documents'),
+      if ((c['choices'] ?? 0) > 0)
+        _plural(c['choices']!, 'dropdown list', 'dropdown lists'),
     ].join(', ');
   }
 
@@ -61,33 +65,59 @@ class _BackupScreenState extends State<BackupScreen> {
   }
 
   Future<void> _export({required bool pdf}) async {
-    final kind = await showModalBottomSheet<CsvKind>(
+    final kind = await showModalBottomSheet<ExportKind>(
       context: context,
+      isScrollControlled: true,
       builder: (ctx) => SafeArea(
-        child: Wrap(
-          children: [
-            ListTile(
-              leading: const Icon(Icons.build_outlined),
-              title: const Text('Service history'),
-              subtitle: const Text('All vehicles, one row per service'),
-              onTap: () => Navigator.of(ctx).pop(CsvKind.services),
-            ),
-            ListTile(
-              leading: const Icon(Icons.local_gas_station_outlined),
-              title: const Text('Fuel log'),
-              subtitle: const Text('All vehicles, one row per fill-up'),
-              onTap: () => Navigator.of(ctx).pop(CsvKind.fuel),
-            ),
-          ],
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              for (final o in _kindOptions)
+                ListTile(
+                  leading: Icon(o.icon),
+                  title: Text(o.title),
+                  subtitle: Text(o.subtitle),
+                  onTap: () => Navigator.of(ctx).pop(o.kind),
+                ),
+            ],
+          ),
         ),
       ),
     );
-    if (kind == null) return;
+    if (kind == null || !mounted) return;
+
+    // Vehicles have no date, so they are always exported in full.
+    var period = ExportPeriod.all();
+    if (kind != ExportKind.vehicles) {
+      final picked = await showDialog<ExportPeriod>(
+        context: context,
+        builder: (_) => _PeriodDialog(kind: kind),
+      );
+      if (picked == null || !mounted) return;
+      period = picked;
+    }
+
     final result = pdf
-        ? await _controller.exportPdf(kind)
-        : await _controller.exportCsv(kind);
+        ? await _controller.exportPdf(kind, period)
+        : await _controller.exportCsv(kind, period);
     if (mounted) _snack(result.message);
   }
+
+  static const _kindOptions = [
+    _KindOption(ExportKind.services, Icons.build_outlined, 'Service history',
+        'All vehicles, one row per service'),
+    _KindOption(ExportKind.fuel, Icons.local_gas_station_outlined, 'Fuel log',
+        'All vehicles, one row per fill-up'),
+    _KindOption(ExportKind.checks, Icons.fact_check_outlined, 'Checks',
+        'BLOWBAGETS, POWDER and other checks, one row per check'),
+    _KindOption(ExportKind.documents, Icons.description_outlined, 'Documents',
+        'Registration, insurance and more, with expiry status'),
+    _KindOption(ExportKind.vehicles, Icons.two_wheeler_outlined, 'Vehicles',
+        'Your vehicle list with make, model, year and plate'),
+    _KindOption(ExportKind.all, Icons.library_books_outlined, 'Everything',
+        'All five reports, as separate files'),
+  ];
 
   Future<void> _restore() async {
     final BackupFile? file;
@@ -110,8 +140,8 @@ class _BackupScreenState extends State<BackupScreen> {
       title: 'Restore from this backup?',
       message: 'Backup made on ${Formatters.date(file.createdAt)}:\n'
           '${_countLine(counts)}.\n\n'
-          'They are added as new copies. Nothing you have now is deleted. '
-          'If this file came from this same account, you will have duplicates.',
+          'Anything not saved yet is added. Nothing you have now is deleted, '
+          'and records that are already saved are not added again.',
       confirmLabel: 'Restore',
     );
     if (!ok || !mounted) return;
@@ -123,11 +153,18 @@ class _BackupScreenState extends State<BackupScreen> {
           ? ''
           : '\n${summary.skipped} items were skipped because their vehicle '
               'is not in the file.';
+      final same = summary.duplicates == 0
+          ? ''
+          : '\n${summary.duplicates} items were already saved and were not '
+              'added again.';
+      final added = summary.counts.values.every((n) => n == 0)
+          ? 'Nothing new to add.'
+          : 'Added ${_countLine(summary.counts)}.';
       await showDialog<void>(
         context: context,
         builder: (ctx) => AlertDialog(
           title: const Text('Restore finished'),
-          content: Text('Added ${_countLine(summary.counts)}.$skipped'),
+          content: Text('$added$same$skipped'),
           actions: [
             FilledButton(
               onPressed: () => Navigator.of(ctx).pop(),
@@ -194,11 +231,7 @@ class _BackupScreenState extends State<BackupScreen> {
                 Row(
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
-                    const SizedBox(
-                      height: 18,
-                      width: 18,
-                      child: CircularProgressIndicator(strokeWidth: 2),
-                    ),
+                    const CarLoader(),
                     const SizedBox(width: 12),
                     Text(_controller.busyLabel ?? ''),
                   ],
@@ -221,6 +254,121 @@ class _BackupScreenState extends State<BackupScreen> {
           );
         },
       ),
+    );
+  }
+}
+
+class _KindOption {
+  const _KindOption(this.kind, this.icon, this.title, this.subtitle);
+  final ExportKind kind;
+  final IconData icon;
+  final String title;
+  final String subtitle;
+}
+
+/// Asks which dates to export: all, or one day, week, month or year.
+class _PeriodDialog extends StatefulWidget {
+  const _PeriodDialog({required this.kind});
+  final ExportKind kind;
+
+  @override
+  State<_PeriodDialog> createState() => _PeriodDialogState();
+}
+
+class _PeriodDialogState extends State<_PeriodDialog> {
+  PeriodType _type = PeriodType.all;
+  DateTime _anchor = DateTime.now();
+
+  static const _names = {
+    PeriodType.all: 'All dates',
+    PeriodType.day: 'Day',
+    PeriodType.week: 'Week',
+    PeriodType.month: 'Month',
+    PeriodType.year: 'Year',
+  };
+
+  ExportPeriod get _period => _type == PeriodType.all
+      ? ExportPeriod.all()
+      : ExportPeriod(_type, _anchor);
+
+  Future<void> _pickDate() async {
+    final picked = await showDatePicker(
+      context: context,
+      initialDate: _anchor,
+      firstDate: DateTime(2000),
+      lastDate: DateTime(2100),
+      initialDatePickerMode:
+          _type == PeriodType.year ? DatePickerMode.year : DatePickerMode.day,
+      helpText: switch (_type) {
+        PeriodType.week => 'Pick any day in the week',
+        PeriodType.month => 'Pick any day in the month',
+        PeriodType.year => 'Pick the year',
+        _ => 'Pick the day',
+      },
+    );
+    if (picked != null) setState(() => _anchor = picked);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final byExpiry =
+        widget.kind == ExportKind.documents || widget.kind == ExportKind.all;
+    return AlertDialog(
+      title: const Text('Which dates?'),
+      content: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Wrap(
+              spacing: 8,
+              children: [
+                for (final t in PeriodType.values)
+                  ChoiceChip(
+                    label: Text(_names[t]!),
+                    selected: _type == t,
+                    onSelected: (_) => setState(() => _type = t),
+                  ),
+              ],
+            ),
+            if (_type != PeriodType.all) ...[
+              const SizedBox(height: 12),
+              ListTile(
+                contentPadding: EdgeInsets.zero,
+                leading: const Icon(Icons.calendar_month_outlined),
+                title: Text(_period.label),
+                subtitle: const Text('Tap to change'),
+                onTap: _pickDate,
+              ),
+            ],
+            if (byExpiry) ...[
+              const SizedBox(height: 8),
+              Text(
+                'Documents are filtered by their expiry date.',
+                style: theme.textTheme.bodySmall,
+              ),
+            ],
+            if (widget.kind == ExportKind.all) ...[
+              const SizedBox(height: 4),
+              Text(
+                'Vehicles are always included in full.',
+                style: theme.textTheme.bodySmall,
+              ),
+            ],
+          ],
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(),
+          child: const Text('Cancel'),
+        ),
+        FilledButton(
+          onPressed: () => Navigator.of(context).pop(_period),
+          child: const Text('Export'),
+        ),
+      ],
     );
   }
 }

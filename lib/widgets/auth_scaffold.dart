@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import 'car_loader.dart';
 
 /// Shared look for the Login and Register screens:
 /// a warm header with the logo, a rounded bottom edge, and the form below.
@@ -22,7 +23,7 @@ class AuthScaffold extends StatelessWidget {
     final scheme = theme.colorScheme;
     final isDark = theme.brightness == Brightness.dark;
     final headerColor =
-        isDark ? scheme.surfaceContainerHigh : const Color(0xFFFFE8BE);
+        isDark ? scheme.surfaceContainerHigh : const Color(0xFFFFF3DA);
 
     return Scaffold(
       body: SingleChildScrollView(
@@ -48,7 +49,11 @@ class AuthScaffold extends StatelessWidget {
                           child: ClipRRect(
                             borderRadius: BorderRadius.circular(20),
                             child: Image.asset(
-                              'assets/images/logo_title.png',
+                              // Both versions have no cream box, so the logo
+                              // blends into the header in either theme.
+                              isDark
+                                  ? 'assets/images/logo_title_dark.png'
+                                  : 'assets/images/logo_title_light.png',
                               semanticLabel:
                                   'Vehic-Alaga Log, Sakay ko. Alaga ko.',
                             ),
@@ -165,11 +170,7 @@ class AuthButton extends StatelessWidget {
         textStyle: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
       ),
       child: loading
-          ? const SizedBox(
-              height: 22,
-              width: 22,
-              child: CircularProgressIndicator(strokeWidth: 2.5),
-            )
+          ? const CarLoader()
           : Text(label),
     );
   }
@@ -200,11 +201,7 @@ class GoogleButton extends StatelessWidget {
         textStyle: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
       ),
       child: loading
-          ? const SizedBox(
-              height: 22,
-              width: 22,
-              child: CircularProgressIndicator(strokeWidth: 2.5),
-            )
+          ? const CarLoader()
           : Row(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [

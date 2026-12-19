@@ -1,3 +1,4 @@
+import '../models/vehicle.dart';
 import '../utils/app_constants.dart';
 
 class ChecklistItem {
@@ -61,6 +62,43 @@ class Checklists {
     ChecklistItem('B', 'Brakes'),
     ChecklistItem('C', 'Chain'),
   ], kind: 'Bicycle check');
+
+  /// Name of the list an owner builds for an "Other" vehicle.
+  static const String customName = 'MY CHECKLIST';
+
+  /// Common items offered while building that list.
+  static const List<String> suggestions = [
+    'Battery',
+    'Lights',
+    'Brakes',
+    'Tires',
+    'Chain',
+    'Oil',
+    'Water',
+    'Horn',
+    'Mirrors',
+    'Charger',
+  ];
+
+  /// Turns the owner's item names into a checklist.
+  static Checklist custom(List<String> labels) => Checklist(customName, [
+        for (final label in labels)
+          ChecklistItem(label.substring(0, 1).toUpperCase(), label),
+      ], kind: 'Your own list');
+
+  static List<Checklist> forVehicle(Vehicle vehicle) {
+    if (vehicle.type != AppConstants.typeOther) {
+      final all = forVehicleType(vehicle.type);
+      final picked = [
+        for (final list in all)
+          if (vehicle.checklistNames?.contains(list.name) ?? true) list,
+      ];
+      // Nothing matches (for example the type was changed): show them all.
+      return picked.isEmpty ? all : picked;
+    }
+    final items = vehicle.checkItems ?? const <String>[];
+    return items.isEmpty ? const [] : [custom(items)];
+  }
 
   static List<Checklist> forVehicleType(String type) {
     if (type == AppConstants.typeBicycle) return const [abc];

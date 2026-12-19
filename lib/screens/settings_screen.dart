@@ -2,9 +2,11 @@ import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 import '../controllers/settings_controller.dart';
+import '../controllers/vehicle_controller.dart';
 import '../services/auth_service.dart';
 import '../services/notification_service.dart';
 import '../widgets/confirm_dialog.dart';
+import 'choice_lists_screen.dart';
 
 /// VIEW: the settings of the app. They are saved on this phone.
 class SettingsScreen extends StatelessWidget {
@@ -131,6 +133,9 @@ class SettingsScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final settings = context.watch<SettingsController>();
+    final active = context.watch<VehicleController>().active;
+    // Distance does not apply to a bicycle, so its setting is hidden.
+    final showDistance = active == null || active.usesOdometer;
     final username = AuthService().username;
     final theme = Theme.of(context);
 
@@ -149,21 +154,22 @@ class SettingsScreen extends StatelessWidget {
             subtitle: Text('Peso (₱)'),
           ),
           const Divider(),
-          ListTile(
-            leading: const Icon(Icons.speed),
-            title: const Text('Due-soon distance'),
-            subtitle: Text('${settings.soonKm} km before it is due'),
-            onTap: () async {
-              final v = await _pickNumber(
-                context,
-                title: 'Due-soon distance',
-                choices: SettingsController.soonKmChoices,
-                current: settings.soonKm,
-                unit: 'km',
-              );
-              if (v != null) await settings.setSoonKm(v);
-            },
-          ),
+          if (showDistance)
+            ListTile(
+              leading: const Icon(Icons.speed),
+              title: const Text('Due-soon distance'),
+              subtitle: Text('${settings.soonKm} km before it is due'),
+              onTap: () async {
+                final v = await _pickNumber(
+                  context,
+                  title: 'Due-soon distance',
+                  choices: SettingsController.soonKmChoices,
+                  current: settings.soonKm,
+                  unit: 'km',
+                );
+                if (v != null) await settings.setSoonKm(v);
+              },
+            ),
           ListTile(
             leading: const Icon(Icons.event_available_outlined),
             title: const Text('Due-soon time'),
@@ -198,6 +204,14 @@ class SettingsScreen extends StatelessWidget {
             onTap: () => _pickTheme(context, settings),
           ),
           const Divider(),
+          ListTile(
+            leading: const Icon(Icons.list_alt),
+            title: const Text('Dropdown lists'),
+            subtitle: const Text('Add, edit or delete choices'),
+            onTap: () => Navigator.of(context).push(
+              MaterialPageRoute(builder: (_) => const ChoiceListsScreen()),
+            ),
+          ),
           SwitchListTile(
             secondary: const Icon(Icons.notifications_active_outlined),
             title: const Text('Notifications'),

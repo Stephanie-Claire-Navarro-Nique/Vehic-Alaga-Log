@@ -111,8 +111,11 @@ class ServiceController extends ChangeNotifier {
     notifyListeners();
   }
 
-  Future<OperationResult> create(ServiceRecord record) =>
-      runWrite(() => _service.create(record), 'Service added.');
+  /// An id made on the phone, for an entry whose photo has to wait.
+  String newId() => _service.newId();
+
+  Future<OperationResult> create(ServiceRecord record, {String? id}) =>
+      runWrite(() => _service.create(record, id: id), 'Service added.');
 
   Future<OperationResult> update(ServiceRecord record) =>
       runWrite(() => _service.update(record), 'Service updated.');

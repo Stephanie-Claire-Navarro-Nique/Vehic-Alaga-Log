@@ -6,8 +6,10 @@ import '../controllers/vehicle_controller.dart';
 import '../models/service_record.dart';
 import '../widgets/confirm_dialog.dart';
 import '../widgets/empty_state.dart';
+import '../widgets/paged_list.dart';
 import '../widgets/service_filter_sheet.dart';
 import '../widgets/service_tile.dart';
+import '../widgets/tire_loader.dart';
 import 'service_detail_screen.dart';
 import 'service_form_screen.dart';
 
@@ -86,7 +88,7 @@ class ServiceListView extends StatelessWidget {
   Widget _buildBody(
       BuildContext context, ServiceController controller, bool hasVehicle) {
     if (controller.isLoading) {
-      return const Center(child: CircularProgressIndicator());
+      return const Center(child: TireLoader());
     }
 
     if (controller.error != null) {
@@ -117,25 +119,31 @@ class ServiceListView extends StatelessWidget {
     }
 
     final vehicles = context.read<VehicleController>();
-    return ListView.builder(
-      padding: const EdgeInsets.only(bottom: 88),
-      itemCount: records.length,
-      itemBuilder: (context, index) {
-        final record = records[index];
-        return ServiceTile(
-          record: record,
-          onTap: () => Navigator.of(context).push(
-            MaterialPageRoute(
-              builder: (_) => ServiceDetailScreen(recordId: record.id!),
+    return PagedList(
+      total: records.length,
+      builder: (context, visible, footer) => ListView.builder(
+        padding: const EdgeInsets.only(bottom: 88),
+        itemCount: visible + (footer == null ? 0 : 1),
+        itemBuilder: (context, index) {
+          if (index == visible) return footer!;
+          final record = records[index];
+          return ServiceTile(
+            record: record,
+            onTap: () => Navigator.of(context).push(
+              MaterialPageRoute(
+                builder: (_) => ServiceDetailScreen(recordId: record.id!),
+              ),
             ),
-          ),
-          onEdit: () {
-            final vehicle = vehicles.byId(record.vehicleId);
-            if (vehicle != null) openServiceForm(context, vehicle, existing: record);
-          },
-          onDelete: () => _delete(context, record),
-        );
-      },
+            onEdit: () {
+              final vehicle = vehicles.byId(record.vehicleId);
+              if (vehicle != null) {
+                openServiceForm(context, vehicle, existing: record);
+              }
+            },
+            onDelete: () => _delete(context, record),
+          );
+        },
+      ),
     );
   }
 }

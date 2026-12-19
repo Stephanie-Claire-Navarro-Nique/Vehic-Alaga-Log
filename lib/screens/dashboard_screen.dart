@@ -8,6 +8,7 @@ import '../controllers/reminder_controller.dart';
 import '../controllers/service_controller.dart';
 import '../controllers/settings_controller.dart';
 import '../models/vehicle.dart';
+import '../theme/app_theme.dart';
 import '../utils/formatters.dart';
 import '../widgets/due_card.dart';
 import '../widgets/expiring_card.dart';
@@ -42,34 +43,54 @@ class DashboardScreen extends StatelessWidget {
     final urgent = reminders.mostUrgent(items);
     final last = services.lastService;
     final theme = Theme.of(context);
+    final expiring = [
+      ...documents.licenses,
+      if (vehicle.usesDocuments) ...documents.vehicleDocuments,
+    ]..sort((a, b) => a.expiresOn.compareTo(b.expiresOn));
 
     return ListView(
       padding: const EdgeInsets.all(16),
       children: [
         if (vehicle.usesOdometer)
-          Card(
-            child: Padding(
-              padding: const EdgeInsets.all(16),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text('Odometer', style: theme.textTheme.labelMedium),
-                        const SizedBox(height: 4),
-                        Text(Formatters.km(vehicle.odometer),
-                            style: theme.textTheme.headlineSmall),
-                      ],
-                    ),
-                  ),
-                  OutlinedButton.icon(
-                    onPressed: () => showOdometerSheet(context, vehicle),
-                    icon: const Icon(Icons.edit),
-                    label: const Text('Update'),
-                  ),
-                ],
+          Container(
+            margin: const EdgeInsets.all(4),
+            padding: const EdgeInsets.all(20),
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(20),
+              gradient: const LinearGradient(
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+                colors: [AppColors.teal, AppColors.tealDeep],
               ),
+            ),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text('Odometer',
+                          style: theme.textTheme.labelLarge
+                              ?.copyWith(color: AppColors.cream)),
+                      const SizedBox(height: 4),
+                      Text(
+                        Formatters.km(vehicle.odometer),
+                        style: theme.textTheme.headlineMedium?.copyWith(
+                            color: Colors.white, fontWeight: FontWeight.w700),
+                      ),
+                    ],
+                  ),
+                ),
+                FilledButton.icon(
+                  onPressed: () => showOdometerSheet(context, vehicle),
+                  style: FilledButton.styleFrom(
+                    backgroundColor: AppColors.cream,
+                    foregroundColor: AppColors.charcoal,
+                  ),
+                  icon: const Icon(Icons.edit),
+                  label: const Text('Update'),
+                ),
+              ],
             ),
           )
         else
@@ -164,9 +185,9 @@ class DashboardScreen extends StatelessWidget {
             ),
           ),
         ),
-        if (documents.hasAny)
+        if (expiring.isNotEmpty)
           ExpiringCard(
-            documents: documents.documents,
+            documents: expiring,
             onTap: () => Navigator.of(context).push(
               MaterialPageRoute(builder: (_) => const DocumentsScreen()),
             ),
@@ -211,6 +232,13 @@ class _StatCard extends StatelessWidget {
   final String label;
   final String value;
 
+  IconData get _icon {
+    if (label.contains('km/L')) return Icons.speed;
+    if (label.contains('Fuel')) return Icons.local_gas_station;
+    if (label.contains('service')) return Icons.build;
+    return Icons.payments;
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
@@ -220,6 +248,13 @@ class _StatCard extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
+            CircleAvatar(
+              radius: 18,
+              backgroundColor: theme.colorScheme.secondaryContainer,
+              child: Icon(_icon,
+                  size: 20, color: theme.colorScheme.onSecondaryContainer),
+            ),
+            const SizedBox(height: 10),
             Text(label, style: theme.textTheme.labelMedium),
             const SizedBox(height: 4),
             Text(value, style: theme.textTheme.titleMedium),

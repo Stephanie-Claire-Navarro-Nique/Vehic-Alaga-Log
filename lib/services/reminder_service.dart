@@ -37,6 +37,14 @@ class ReminderService {
         .map((snapshot) => snapshot.docs.map(ReminderRule.fromDoc).toList());
   }
 
+  /// The rules of all the owner's vehicles (used for notifications).
+  Stream<List<ReminderRule>> watchAll() {
+    final uid = _auth.currentUser?.uid;
+    if (uid == null) return Stream.value(<ReminderRule>[]);
+    return _collection.where('userId', isEqualTo: uid).snapshots().map(
+        (snapshot) => snapshot.docs.map(ReminderRule.fromDoc).toList());
+  }
+
   Future<bool> create(ReminderRule rule) =>
       guardWrite(() => _collection.add({...rule.toMap(), 'userId': _uid}));
 

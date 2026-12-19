@@ -85,8 +85,24 @@ class ReminderController extends ChangeNotifier {
     }
   }
 
-  /// Every rule with its status, most urgent first.
+  /// Every rule of the active vehicle with its status, most urgent first.
   List<DueItem> dueItems({
+    required Vehicle vehicle,
+    required List<ServiceRecord> records,
+    int soonKm = AppConstants.soonKm,
+    int soonDays = AppConstants.soonDays,
+  }) =>
+      evaluate(
+        rules: _rules,
+        vehicle: vehicle,
+        records: records,
+        soonKm: soonKm,
+        soonDays: soonDays,
+      );
+
+  /// The same calculation for the rules of any vehicle.
+  static List<DueItem> evaluate({
+    required List<ReminderRule> rules,
     required Vehicle vehicle,
     required List<ServiceRecord> records,
     int soonKm = AppConstants.soonKm,
@@ -94,7 +110,7 @@ class ReminderController extends ChangeNotifier {
   }) {
     final today = DateTime.now();
     final items = <DueItem>[];
-    for (final rule in _rules) {
+    for (final rule in rules) {
       final key = rule.serviceName.trim().toLowerCase();
       ServiceRecord? last;
       for (final r in records) {

@@ -43,6 +43,7 @@ class BackupCodec {
     'fuel_logs',
     'check_sessions',
     'documents',
+    'choices', // the owner's own dropdown lists
   ];
 
   // A date is written as {"$ts": milliseconds} so it can come back exactly.
@@ -155,40 +156,74 @@ class RestoreWrite {
 }
 
 class RestorePlan {
-  const RestorePlan(this.writes, this.counts, this.skipped);
+  const RestorePlan(this.writes, this.counts, this.skipped,
+      [this.duplicates = 0]);
   final List<RestoreWrite> writes;
-  final Map<String, int> counts; // documents per collection
+  final Map<String, int> counts; // documents added per collection
   final int skipped; // records whose vehicle is not in the file
+  final int duplicates; // records that were already saved, so not added again
 }
 
-/// Works out what to write when a backup is restored. Every vehicle gets a new
-/// id, and the records of that vehicle are linked to the new id, so a restore
-/// never overwrites what is already saved.
+/// Works out what to write when a backup is restored. A record that is
+/// already saved in the account is left alone, so restoring the same file
+/// twice adds nothing the second time. A new vehicle gets a new id, and its
+/// records are linked to that id, so a restore never overwrites anything.
 class RestorePlanner {
+  /// [existing] is what the account already has (see BackupService.read).
   static RestorePlan plan(
     BackupFile file, {
     required String uid,
     required String Function(String collection) newId,
+    Map<String, List<BackupDoc>> existing = const {},
   }) {
     final writes = <RestoreWrite>[];
     final counts = <String, int>{};
     final vehicleIds = <String, String>{};
     var skipped = 0;
+    var duplicates = 0;
 
+    // A vehicle that is already saved keeps its own id.
+    final known = <String, String>{
+      for (final v in existing['vehicles'] ?? const <BackupDoc>[])
+        _vehicleKey(v.data): v.id,
+    };
+    var added = 0;
     for (final doc in file.of('vehicles')) {
+      final key = _vehicleKey(doc.data);
+      final saved = known[key];
+      if (saved != null) {
+        vehicleIds[doc.id] = saved;
+        duplicates++;
+        continue;
+      }
       final id = newId('vehicles');
       vehicleIds[doc.id] = id;
+      known[key] = id;
       writes.add(RestoreWrite('vehicles', id, {...doc.data, 'userId': uid}));
+      added++;
     }
-    counts['vehicles'] = vehicleIds.length;
+    counts['vehicles'] = added;
+
+    final have = <String>{
+      for (final name in BackupCodec.collections)
+        if (name != 'vehicles' && name != 'choices')
+          for (final d in existing[name] ?? const <BackupDoc>[])
+            _recordKey(name, d.data, '${d.data['vehicleId'] ?? ''}'),
+    };
 
     for (final name in BackupCodec.collections) {
-      if (name == 'vehicles') continue;
+      if (name == 'vehicles' || name == 'choices') continue;
       var written = 0;
       for (final doc in file.of(name)) {
-        final newVehicle = vehicleIds[doc.data['vehicleId']];
+        // The driver license belongs to the owner, not to a vehicle.
+        final isLicense = name == 'documents' && doc.data['type'] == 'License';
+        final newVehicle = isLicense ? '' : vehicleIds[doc.data['vehicleId']];
         if (newVehicle == null) {
           skipped++;
+          continue;
+        }
+        if (!have.add(_recordKey(name, doc.data, newVehicle))) {
+          duplicates++;
           continue;
         }
         writes.add(RestoreWrite(name, newId(name), {
@@ -200,6 +235,58 @@ class RestorePlanner {
       }
       counts[name] = written;
     }
-    return RestorePlan(writes, counts, skipped);
+
+    // Dropdown lists are merged: saved items stay, missing ones are added.
+    // In a backup the id has no user id in front, so any account can use it.
+    final lists = <String, List<dynamic>>{
+      for (final d in existing['choices'] ?? const <BackupDoc>[])
+        d.id: d.data['items'] as List? ?? const [],
+    };
+    var changedLists = 0;
+    for (final doc in file.of('choices')) {
+      final saved = lists[doc.id];
+      final items = [...?saved];
+      final seen = {for (final x in items) _part(x)};
+      for (final x in doc.data['items'] as List? ?? const []) {
+        if (seen.add(_part(x))) items.add(x);
+      }
+      if (saved != null && items.length == saved.length) continue;
+      writes.add(RestoreWrite(
+          'choices', '${uid}_${doc.id}', {'items': items, 'userId': uid}));
+      lists[doc.id] = items;
+      changedLists++;
+    }
+    counts['choices'] = changedLists;
+    return RestorePlan(writes, counts, skipped, duplicates);
+  }
+
+  /// One value as text, so 450 and 450.0 and "Oil " and "oil" match.
+  static String _part(Object? v) {
+    if (v is Timestamp) return '${v.millisecondsSinceEpoch}';
+    if (v is num) return v.toDouble().toString();
+    return (v ?? '').toString().trim().toLowerCase();
+  }
+
+  /// A vehicle is the same when type, name, plate and year are the same.
+  static String _vehicleKey(Map<String, dynamic> data) => [
+        for (final f in const ['type', 'vehic_name', 'plate', 'year'])
+          _part(data[f]),
+      ].join('|');
+
+  /// A record is the same when its vehicle and its main details are the same.
+  static String _recordKey(
+      String collection, Map<String, dynamic> data, String vehicleId) {
+    const fields = {
+      'service_records': ['serviceName', 'date', 'odometer', 'cost'],
+      'fuel_logs': ['date', 'odometer', 'liters', 'totalCost'],
+      'check_sessions': ['checklist', 'date'],
+      'reminder_rules': ['serviceName'],
+      'documents': ['type', 'title', 'expiresOn'],
+    };
+    return [
+      collection,
+      vehicleId,
+      for (final f in fields[collection] ?? const <String>[]) _part(data[f]),
+    ].join('|');
   }
 }

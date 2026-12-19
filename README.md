@@ -24,15 +24,15 @@ The name blends *vehic* (vehicle), *alaga* (Filipino for "care") and *log* (reco
 
 ## Features
 
-- **Accounts**: register with a username, password and recovery question; log in; reset a forgotten password; change password; log out. Google Sign-In is also available.
-- **Vehicle and odometer management**: several vehicles per account (motorcycle, car, bicycle, other), a vehicle switcher, archive and permanent delete with a typed confirmation, and odometer checks (rejects lower readings, confirms big jumps, supports a reset).
-- **Service logging and history**: record name, date, odometer, cost, shop or DIY, note and a receipt photo. Search and filter the history, then view, edit or delete a record.
+- **Accounts**: register with a username, password and recovery question; log in; reset a forgotten password; change the password or only the recovery question; change the profile picture; log out; delete the account. Google Sign-In is also available.
+- **Vehicle and odometer management**: several vehicles per account (motorcycle, car, bicycle, other; make, model, year and plate are required for a motorcycle or car), a vehicle switcher, archive and permanent delete with a typed confirmation, and odometer checks (rejects lower readings, confirms big jumps, supports a reset).
+- **Service logging and history**: record name, date, odometer, cost, shop or DIY, note and a receipt photo. Photos picked offline upload later when the app is open and online. Search and filter the history, then view, edit or delete a record.
 - **Reminders and next-due status**: rules by distance, months or both, starting from ready-made templates for each vehicle type. Shows OK, Due soon, Overdue or No record yet, with local notifications.
 - **Fuel log and efficiency**: log fill-ups and see km/L between full tanks, the average, and monthly fuel cost.
-- **Pre-trip checks**: BLOWBAGETS, POWDER, BLOW (and ABC for bicycles). Problems stay open until marked fixed.
-- **Documents**: registration, insurance, license and emission dates with days-left chips and expiry warnings.
+- **Pre-trip checks**: BLOWBAGETS, POWDER, BLOW (ABC for bicycles, an own list for other vehicles); checklists can be added or removed. Problems stay open until marked fixed.
+- **Documents**: registration, insurance, emission and driver license dates with days-left chips and expiry warnings. The driver license is saved once for all vehicles.
 - **Dashboard and stats**: one-screen summary, monthly cost, cost by category, cost per km and km/L trend.
-- **Settings and data safety**: light, dark or system theme, due-soon limits, reminder time, and backup to JSON, export to CSV or PDF, and restore from a file.
+- **Settings and data safety**: light, dark or system theme, due-soon limits, reminder time, and backup to JSON, export to CSV or PDF (choose a report and a date range), and restore from a file (records are added as new copies).
 
 ## Screenshots
 
@@ -40,45 +40,49 @@ The name blends *vehic* (vehicle), *alaga* (Filipino for "care") and *log* (reco
 |:---:|:---:|:---:|
 | <img src="docs/screenshots/01-login.png" width="210"> | <img src="docs/screenshots/02-register.png" width="210"> | <img src="docs/screenshots/03-home-empty.png" width="210"> |
 
-| Add vehicle | Choose vehicle | Vehicle list |
+| Add vehicle | Services (empty) | Fuel (empty) |
 |:---:|:---:|:---:|
-| <img src="docs/screenshots/04-add-vehicle.png" width="210"> | <img src="docs/screenshots/05-choose-vehicle.png" width="210"> | <img src="docs/screenshots/06-vehicle-list.png" width="210"> |
+| <img src="docs/screenshots/04-add-vehicle.png" width="210"> | <img src="docs/screenshots/05-services-empty.png" width="210"> | <img src="docs/screenshots/06-fuel-empty.png" width="210"> |
 
-| Dashboard | Update odometer | Odometer too low |
+| Checks (empty) | Documents (empty) | Dashboard |
 |:---:|:---:|:---:|
-| <img src="docs/screenshots/07-dashboard.png" width="210"> | <img src="docs/screenshots/08-update-odometer.png" width="210"> | <img src="docs/screenshots/09-odometer-too-low.png" width="210"> |
+| <img src="docs/screenshots/07-checks-empty.png" width="210"> | <img src="docs/screenshots/08-documents-empty.png" width="210"> | <img src="docs/screenshots/09-dashboard.png" width="210"> |
 
-| Big jump check | Reset odometer | More menu |
+| Choose vehicle | Vehicle list | More menu |
 |:---:|:---:|:---:|
-| <img src="docs/screenshots/10-odometer-big-jump.png" width="210"> | <img src="docs/screenshots/11-odometer-reset.png" width="210"> | <img src="docs/screenshots/12-more-menu.png" width="210"> |
+| <img src="docs/screenshots/10-choose-vehicle.png" width="210"> | <img src="docs/screenshots/11-vehicle-list.png" width="210"> | <img src="docs/screenshots/12-more-menu.png" width="210"> |
 
-| Add service | Service history | Filter services |
+| Update odometer | Odometer too low | Big jump check |
 |:---:|:---:|:---:|
-| <img src="docs/screenshots/13-add-service.png" width="210"> | <img src="docs/screenshots/14-service-history.png" width="210"> | <img src="docs/screenshots/15-filter-services.png" width="210"> |
+| <img src="docs/screenshots/13-update-odometer.png" width="210"> | <img src="docs/screenshots/14-odometer-too-low.png" width="210"> | <img src="docs/screenshots/15-odometer-big-jump.png" width="210"> |
 
-| Service details | Reminders | Edit reminder rule |
+| Reset odometer | Add service | Service history |
 |:---:|:---:|:---:|
-| <img src="docs/screenshots/16-service-details.png" width="210"> | <img src="docs/screenshots/17-reminders.png" width="210"> | <img src="docs/screenshots/18-edit-rule.png" width="210"> |
+| <img src="docs/screenshots/16-odometer-reset.png" width="210"> | <img src="docs/screenshots/17-add-service.png" width="210"> | <img src="docs/screenshots/18-service-history.png" width="210"> |
 
-| Fuel log | Add fuel | Stats |
+| Filter services | Service details | Reminders |
 |:---:|:---:|:---:|
-| <img src="docs/screenshots/19-fuel-log.png" width="210"> | <img src="docs/screenshots/20-add-fuel.png" width="210"> | <img src="docs/screenshots/21-stats.png" width="210"> |
+| <img src="docs/screenshots/19-filter-services.png" width="210"> | <img src="docs/screenshots/20-service-details.png" width="210"> | <img src="docs/screenshots/21-reminders.png" width="210"> |
+
+| Edit reminder rule | Fuel log | Add fuel |
+|:---:|:---:|:---:|
+| <img src="docs/screenshots/22-edit-rule.png" width="210"> | <img src="docs/screenshots/23-fuel-log.png" width="210"> | <img src="docs/screenshots/24-add-fuel.png" width="210"> |
 
 | Pre-trip checklists | Run a check | Open problems and history |
 |:---:|:---:|:---:|
-| <img src="docs/screenshots/22-checklists.png" width="210"> | <img src="docs/screenshots/23-run-check.png" width="210"> | <img src="docs/screenshots/24-check-history.png" width="210"> |
+| <img src="docs/screenshots/25-checklists.png" width="210"> | <img src="docs/screenshots/26-run-check.png" width="210"> | <img src="docs/screenshots/27-check-history.png" width="210"> |
 
-| Documents | Edit document | Settings |
+| Documents | Add document | Stats |
 |:---:|:---:|:---:|
-| <img src="docs/screenshots/25-documents.png" width="210"> | <img src="docs/screenshots/26-edit-document.png" width="210"> | <img src="docs/screenshots/27-settings.png" width="210"> |
+| <img src="docs/screenshots/28-documents.png" width="210"> | <img src="docs/screenshots/29-add-document.png" width="210"> | <img src="docs/screenshots/30-stats.png" width="210"> |
 
-| Allow reminders | Test notification | Backup and export |
+| Settings | Allow reminders | Test notification |
 |:---:|:---:|:---:|
-| <img src="docs/screenshots/28-allow-reminders.png" width="210"> | <img src="docs/screenshots/29-test-notification.png" width="210"> | <img src="docs/screenshots/30-backup-export.png" width="210"> |
+| <img src="docs/screenshots/31-settings.png" width="210"> | <img src="docs/screenshots/32-allow-reminders.png" width="210"> | <img src="docs/screenshots/33-test-notification.png" width="210"> |
 
-| Change password |
-|:---:|
-| <img src="docs/screenshots/31-change-password.png" width="210"> |
+| Backup and export | Change password |
+|:---:|:---:|
+| <img src="docs/screenshots/34-backup-export.png" width="210"> | <img src="docs/screenshots/35-change-password.png" width="210"> |
 
 ## Download
 
@@ -105,7 +109,7 @@ How to install:
 | Local settings | shared_preferences |
 | Reminders | flutter_local_notifications, timezone |
 | Photos | image_picker, cloudinary_public, image |
-| Backup and export | share_plus, file_picker, pdf |
+| Backup and export | share_plus, file_picker, pdf, path_provider |
 | Formatting | intl |
 
 ## Project Structure

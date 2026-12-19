@@ -8,6 +8,8 @@ import '../utils/formatters.dart';
 import '../widgets/confirm_dialog.dart';
 import '../widgets/empty_state.dart';
 import '../widgets/fuel_tile.dart';
+import '../widgets/paged_list.dart';
+import '../widgets/tire_loader.dart';
 import 'fuel_form_screen.dart';
 
 /// VIEW (READ): the Fuel tab, the fill-ups of the active vehicle with km/L.
@@ -37,7 +39,7 @@ class FuelListView extends StatelessWidget {
     final vehicle = vehicles.active;
 
     if (controller.isLoading) {
-      return const Center(child: CircularProgressIndicator());
+      return const Center(child: TireLoader());
     }
 
     if (controller.error != null) {
@@ -70,10 +72,13 @@ class FuelListView extends StatelessWidget {
 
     final trend = stats.improving;
 
-    return ListView.builder(
+    return PagedList(
+      total: logs.length,
+      builder: (context, visible, footer) => ListView.builder(
       padding: const EdgeInsets.only(bottom: 88),
-      itemCount: logs.length + 1,
+      itemCount: visible + 1 + (footer == null ? 0 : 1),
       itemBuilder: (context, index) {
+        if (index > visible) return footer!;
         if (index == 0) {
           return Padding(
             padding: const EdgeInsets.fromLTRB(12, 12, 12, 4),
@@ -117,6 +122,7 @@ class FuelListView extends StatelessWidget {
           onDelete: () => _delete(context, log),
         );
       },
+      ),
     );
   }
 }

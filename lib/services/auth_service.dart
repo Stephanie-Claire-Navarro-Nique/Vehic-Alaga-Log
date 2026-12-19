@@ -44,6 +44,45 @@ class AuthService {
   /// True when the account can log in with Google.
   bool get hasGoogle => _hasProvider('google.com');
 
+  /// The profile picture link (a Cloudinary link, or the Google photo).
+  /// Null when the owner has no picture yet.
+  String? get photoUrl {
+    final url = _auth.currentUser?.photoURL;
+    return (url == null || url.isEmpty) ? null : url;
+  }
+
+  /// Saves the profile picture link on the account, so it follows the owner
+  /// to every phone they log in on.
+  Future<void> setPhotoUrl(String url) async {
+    final user = _auth.currentUser;
+    if (user == null) {
+      throw const AppException('You are logged out. Please log in again.');
+    }
+    try {
+      await user.updatePhotoURL(url);
+      await user.reload();
+    } on FirebaseAuthException {
+      throw const AppException(
+          'Could not save your profile picture. Please try again.');
+    }
+  }
+
+  /// Removes the profile picture from the account (firebase_auth 7.1.0:
+  /// passing null to updateProfile removes the photo link).
+  Future<void> removePhoto() async {
+    final user = _auth.currentUser;
+    if (user == null) {
+      throw const AppException('You are logged out. Please log in again.');
+    }
+    try {
+      await user.updateProfile(photoURL: null);
+      await user.reload();
+    } on FirebaseAuthException {
+      throw const AppException(
+          'Could not remove your profile picture. Please try again.');
+    }
+  }
+
   bool _hasProvider(String id) =>
       _auth.currentUser?.providerData.any((p) => p.providerId == id) ?? false;
 
@@ -56,6 +95,38 @@ class AuthService {
   Stream<User?> get userStream => _auth
       .authStateChanges()
       .where((user) => !(_registering && user != null));
+
+  /// Asks Firebase whether the logged-in account still exists.
+  ///
+  /// Firebase keeps a logged-in phone signed in on its own. If the account is
+  /// deleted or disabled in the Firebase console, the phone would not notice
+  /// until its saved login expired. This check logs the phone out right away,
+  /// so the app goes back to the Log in / Create an account screen.
+  /// A bad or missing connection is ignored: the owner stays logged in and the
+  /// app keeps working offline.
+  Future<void> checkSession() async {
+    final user = _auth.currentUser;
+    if (user == null || _registering) return;
+    try {
+      await user.reload();
+    } on FirebaseAuthException catch (e) {
+      const gone = {
+        'user-not-found',
+        'user-disabled',
+        'user-token-expired',
+        'invalid-user-token',
+      };
+      if (gone.contains(e.code)) {
+        try {
+          await signOut();
+        } catch (_) {
+          // The login screen still opens when the sign-out is retried.
+        }
+      }
+    } catch (_) {
+      // Offline or another temporary problem: keep the owner logged in.
+    }
+  }
 
   /// REGISTER: creates the account and saves the recovery question, then signs
   /// out so the owner logs in again on the login screen to confirm. It is all
@@ -314,6 +385,34 @@ class AuthService {
         default:
           throw AppException(_googleFirebaseMessage(e));
       }
+    } on AppException {
+      rethrow;
+    } catch (_) {
+      throw const AppException('Something went wrong. Please try again.');
+    }
+  }
+
+  /// Asks the owner to prove who they are before a dangerous action. Uses the
+  /// [password] if there is one, otherwise Google. Returns false when the
+  /// Google account picker was closed.
+  Future<bool> confirmIdentity([String? password]) async {
+    final user = _auth.currentUser;
+    if (user == null) throw const AppException('Please log in again.');
+    try {
+      final credential = password == null
+          ? await _googleCredential()
+          : EmailAuthProvider.credential(
+              email: user.email!, password: password);
+      await user.reauthenticateWithCredential(credential);
+      return true;
+    } on GoogleSignInException catch (e) {
+      if (_wasCancelled(e)) return false;
+      throw AppException(_googleMessage(e));
+    } on FirebaseAuthException catch (e) {
+      if (e.code == 'user-mismatch') {
+        throw const AppException('Choose the Google account of this login.');
+      }
+      throw AppException(_message(e));
     } on AppException {
       rethrow;
     } catch (_) {

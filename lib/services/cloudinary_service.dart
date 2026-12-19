@@ -38,6 +38,19 @@ class CloudinaryService {
     }
   }
 
+  /// True when the phone can reach Cloudinary right now. Used to decide at
+  /// once whether a photo can go up now or has to wait for the internet,
+  /// instead of making the owner wait for an upload to time out.
+  Future<bool> canReach() async {
+    try {
+      final found = await InternetAddress.lookup('api.cloudinary.com')
+          .timeout(const Duration(seconds: 4));
+      return found.isNotEmpty && found.first.rawAddress.isNotEmpty;
+    } catch (_) {
+      return false;
+    }
+  }
+
   /// Uploads the photo and returns its secure link.
   Future<String> upload(File file) async {
     if (!AppConstants.cloudinaryConfigured) {

@@ -34,7 +34,7 @@ const List<SecurityQuestion> securityQuestions = [
   SecurityQuestion(
     'birthday',
     'When is your birthday?',
-    hint: 'Type it the way you will remember, for example 05-14-2001',
+    hint: 'Tap to choose your birthday from the calendar',
   ),
   SecurityQuestion('first_pet', "What was your first pet's name?"),
   SecurityQuestion('birth_town', 'In which town were you born?'),

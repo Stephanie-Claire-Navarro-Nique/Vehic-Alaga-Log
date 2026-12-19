@@ -6,6 +6,14 @@ import 'package:share_plus/share_plus.dart';
 
 import '../utils/app_exception.dart';
 
+/// One file ready to be shared.
+class ExportFile {
+  const ExportFile(this.bytes, this.fileName, this.mimeType);
+  final Uint8List bytes;
+  final String fileName;
+  final String mimeType;
+}
+
 /// Saving a file (through the phone's share sheet) and picking a file.
 /// This is the only file that uses the share_plus and file_picker packages.
 class BackupFileService {
@@ -22,6 +30,25 @@ class BackupFileService {
         ShareParams(
           files: [XFile.fromData(bytes, mimeType: mimeType, name: fileName)],
           fileNameOverrides: [fileName],
+          subject: subject,
+        ),
+      );
+    } catch (_) {
+      throw const AppException(
+          'Could not open the share sheet. Please try again.');
+    }
+  }
+
+  /// Shares several files in one share sheet.
+  Future<void> shareFiles(List<ExportFile> files, {String? subject}) async {
+    try {
+      await SharePlus.instance.share(
+        ShareParams(
+          files: [
+            for (final f in files)
+              XFile.fromData(f.bytes, mimeType: f.mimeType, name: f.fileName),
+          ],
+          fileNameOverrides: [for (final f in files) f.fileName],
           subject: subject,
         ),
       );

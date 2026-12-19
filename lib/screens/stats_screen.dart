@@ -4,6 +4,7 @@ import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
+import '../controllers/backup_controller.dart';
 import '../controllers/fuel_controller.dart';
 import '../controllers/service_controller.dart';
 import '../controllers/vehicle_controller.dart';
@@ -11,6 +12,7 @@ import '../logic/fuel_calculator.dart';
 import '../logic/stats_calculator.dart';
 import '../utils/formatters.dart';
 import '../widgets/empty_state.dart';
+import '../widgets/tire_loader.dart';
 import '../widgets/vehicle_switcher.dart';
 
 /// VIEW (READ): what the active vehicle costs, by period and by category.
@@ -23,6 +25,25 @@ class StatsScreen extends StatefulWidget {
 
 class _StatsScreenState extends State<StatsScreen> {
   StatsRange _range = StatsRange.threeMonths;
+  final BackupController _backup = BackupController();
+  bool _exporting = false;
+
+  @override
+  void dispose() {
+    _backup.dispose();
+    super.dispose();
+  }
+
+  Future<void> _export(StatsResult result, String vehicleName,
+      {required bool pdf}) async {
+    setState(() => _exporting = true);
+    final done = await _backup.exportStats(result,
+        vehicleName: vehicleName, range: _range, pdf: pdf);
+    if (!mounted) return;
+    setState(() => _exporting = false);
+    ScaffoldMessenger.of(context)
+        .showSnackBar(SnackBar(content: Text(done.message)));
+  }
 
   static const _labels = {
     StatsRange.month: 'Month',
@@ -63,6 +84,7 @@ class _StatsScreenState extends State<StatsScreen> {
     final theme = Theme.of(context);
 
     Widget body;
+    StatsResult? exportable;
     if (vehicle == null) {
       body = const EmptyState(
         icon: Icons.two_wheeler,
@@ -70,7 +92,7 @@ class _StatsScreenState extends State<StatsScreen> {
         message: 'Stats are worked out from the services and fuel of a vehicle.',
       );
     } else if (fuel.isLoading || services.isLoading) {
-      body = const Center(child: CircularProgressIndicator());
+      body = const Center(child: TireLoader());
     } else if (!fuel.hasAny && !services.hasAnyRecords) {
       body = const EmptyState(
         icon: Icons.bar_chart,
@@ -85,6 +107,7 @@ class _StatsScreenState extends State<StatsScreen> {
         now: DateTime.now(),
         odometerResetAt: vehicle.odometerResetAt,
       );
+      exportable = result;
       body = ListView(
         padding: const EdgeInsets.all(16),
         children: [
@@ -163,7 +186,21 @@ class _StatsScreenState extends State<StatsScreen> {
     return Scaffold(
       appBar: AppBar(
         title: const Text('Stats'),
-        actions: const [VehicleSwitcher(), SizedBox(width: 8)],
+        actions: [
+          if (exportable != null && vehicle != null)
+            PopupMenuButton<bool>(
+              tooltip: 'Export stats',
+              icon: const Icon(Icons.ios_share),
+              enabled: !_exporting,
+              onSelected: (pdf) => _export(exportable!, vehicle.vehicName, pdf: pdf),
+              itemBuilder: (_) => const [
+                PopupMenuItem(value: false, child: Text('Export CSV')),
+                PopupMenuItem(value: true, child: Text('Export PDF')),
+              ],
+            ),
+          const VehicleSwitcher(),
+          const SizedBox(width: 8),
+        ],
       ),
       body: body,
     );

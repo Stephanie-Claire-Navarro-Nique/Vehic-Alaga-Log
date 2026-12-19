@@ -116,6 +116,23 @@ class NotificationService {
     }
   }
 
+  /// Cancels the notifications of vehicles that are not in [vehicleIds]
+  /// (deleted or archived).
+  Future<void> keepOnly(Set<String> vehicleIds) async {
+    if (!_ready) return;
+    try {
+      for (final key in _prefs.getKeys().toList()) {
+        if (!key.startsWith(_idsKeyPrefix)) continue;
+        if (vehicleIds.contains(key.substring(_idsKeyPrefix.length))) continue;
+        for (final old in _prefs.getStringList(key) ?? const <String>[]) {
+          final id = int.tryParse(old);
+          if (id != null) await _plugin.cancel(id);
+        }
+        await _prefs.remove(key);
+      }
+    } catch (_) {}
+  }
+
   /// Cancels everything this app scheduled (used when notifications are off).
   Future<void> cancelAll() async {
     if (!_ready) return;

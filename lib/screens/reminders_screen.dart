@@ -9,6 +9,7 @@ import '../models/vehicle.dart';
 import '../utils/app_constants.dart';
 import '../widgets/due_card.dart';
 import '../widgets/empty_state.dart';
+import '../widgets/tire_loader.dart';
 import 'rule_form_screen.dart';
 import 'service_form_screen.dart';
 
@@ -44,7 +45,7 @@ class RemindersScreen extends StatelessWidget {
   Widget _body(BuildContext context, Vehicle vehicle,
       ReminderController reminders, ServiceController services) {
     if (reminders.isLoading) {
-      return const Center(child: CircularProgressIndicator());
+      return const Center(child: TireLoader());
     }
     if (reminders.error != null) {
       return EmptyState(

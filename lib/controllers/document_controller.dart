@@ -15,19 +15,32 @@ class DocumentController extends ChangeNotifier {
   StreamSubscription<List<VehicleDocument>>? _subscription;
 
   String? _vehicleId;
-  List<VehicleDocument> _documents = [];
+  List<VehicleDocument> _all = [];
   bool _isLoading = true;
   String? _error;
 
   bool get isLoading => _isLoading;
   String? get error => _error;
-  bool get hasAny => _documents.isNotEmpty;
-  List<VehicleDocument> get documents => List.unmodifiable(_documents);
 
-  /// How many documents are expired or expire soon.
-  int get attentionCount {
+  /// The driver license of the owner, shared by every vehicle. Records saved
+  /// under a vehicle by the older version of the app are included too.
+  List<VehicleDocument> get licenses => List.unmodifiable(
+      _all.where((d) => d.type == DocumentTypes.license));
+
+  /// The papers of any vehicle (used for notifications).
+  List<VehicleDocument> documentsOf(String vehicleId) => _all
+      .where((d) =>
+          d.type != DocumentTypes.license && d.vehicleId == vehicleId)
+      .toList();
+
+  /// The papers of the active vehicle only.
+  List<VehicleDocument> get vehicleDocuments => List.unmodifiable(_all.where(
+      (d) => d.type != DocumentTypes.license && d.vehicleId == _vehicleId));
+
+  /// How many of [list] are expired or expire soon.
+  int attentionCount(List<VehicleDocument> list) {
     final today = DateTime.now();
-    return _documents
+    return list
         .where((d) =>
             documentStatus(expiresOn: d.expiresOn, today: today).status !=
             DocStatus.ok)
@@ -37,20 +50,16 @@ class DocumentController extends ChangeNotifier {
   /// Called when the active vehicle changes. Does not notify, because it runs
   /// while the widget tree is building; the stream notifies when data arrives.
   void bindVehicle(String? vehicleId) {
-    if (vehicleId == _vehicleId && _subscription != null) return;
     _vehicleId = vehicleId;
-    _subscription?.cancel();
-    _subscription = null;
-    _documents = [];
-    _error = null;
-    if (vehicleId == null) {
-      _isLoading = false;
-      return;
-    }
+    if (_subscription == null) _listen();
+  }
+
+  void _listen() {
     _isLoading = true;
-    _subscription = _service.watchForVehicle(vehicleId).listen(
+    _error = null;
+    _subscription = _service.watchAll().listen(
       (list) {
-        _documents = list;
+        _all = list;
         _isLoading = false;
         _error = null;
         notifyListeners();
@@ -65,14 +74,16 @@ class DocumentController extends ChangeNotifier {
   }
 
   void retry() {
-    final id = _vehicleId;
-    _vehicleId = null;
-    bindVehicle(id);
+    _subscription?.cancel();
+    _listen();
     notifyListeners();
   }
 
-  Future<OperationResult> create(VehicleDocument document) =>
-      runWrite(() => _service.create(document), 'Document added.');
+  /// An id made on the phone, for an entry whose photo has to wait.
+  String newId() => _service.newId();
+
+  Future<OperationResult> create(VehicleDocument document, {String? id}) =>
+      runWrite(() => _service.create(document, id: id), 'Document added.');
 
   Future<OperationResult> update(VehicleDocument document) =>
       runWrite(() => _service.update(document), 'Document updated.');

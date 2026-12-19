@@ -9,26 +9,40 @@ import '../logic/document_status.dart';
 import '../models/vehicle.dart';
 import '../models/vehicle_document.dart';
 import '../services/cloudinary_service.dart';
+import '../services/document_service.dart';
+import '../services/pending_photo_service.dart';
 import '../utils/app_exception.dart';
 import '../utils/formatters.dart';
 import '../utils/validators.dart';
 import '../widgets/confirm_dialog.dart';
 import '../widgets/network_photo.dart';
+import '../widgets/car_loader.dart';
+import '../widgets/choice_field.dart';
 
-void openDocumentForm(BuildContext context, Vehicle vehicle,
-    {VehicleDocument? existing}) {
+void openDocumentForm(BuildContext context, Vehicle? vehicle,
+    {VehicleDocument? existing, bool license = false}) {
   Navigator.of(context).push(
     MaterialPageRoute(
-      builder: (_) => DocumentFormScreen(vehicle: vehicle, existing: existing),
+      builder: (_) => DocumentFormScreen(
+        vehicle: vehicle,
+        existing: existing,
+        license: license || existing?.type == DocumentTypes.license,
+      ),
     ),
   );
 }
 
 /// VIEW (CREATE, UPDATE and DELETE): one form for adding and editing a document.
 class DocumentFormScreen extends StatefulWidget {
-  const DocumentFormScreen({super.key, required this.vehicle, this.existing});
+  const DocumentFormScreen({
+    super.key,
+    required this.vehicle,
+    this.existing,
+    this.license = false,
+  });
 
-  final Vehicle vehicle;
+  final Vehicle? vehicle; // only null for the driver license
+  final bool license; // true = the owner's license, not a vehicle paper
   final VehicleDocument? existing; // null = add, not null = edit
 
   @override
@@ -40,7 +54,6 @@ class _DocumentFormScreenState extends State<DocumentFormScreen> {
 
   late final TextEditingController _title;
   late final TextEditingController _note;
-  late String _type;
   DateTime? _expiresOn;
   String? _dateError;
   bool _saving = false;
@@ -56,9 +69,11 @@ class _DocumentFormScreenState extends State<DocumentFormScreen> {
   void initState() {
     super.initState();
     final d = widget.existing;
-    _type = d?.type ?? DocumentTypes.registration;
     _title = TextEditingController(
-        text: d?.title ?? DocumentTypes.defaultTitle(_type));
+        text: d?.title ??
+            (widget.license
+                ? DocumentTypes.defaultTitle(DocumentTypes.license)
+                : ''));
     _note = TextEditingController(text: d?.note ?? '');
     _expiresOn = d?.expiresOn;
     _imageUrl = d?.imageUrl;
@@ -71,17 +86,18 @@ class _DocumentFormScreenState extends State<DocumentFormScreen> {
     super.dispose();
   }
 
-  void _chooseType(String type) {
-    final oldDefault = DocumentTypes.defaultTitle(_type);
-    final current = _title.text.trim();
-    setState(() {
-      _type = type;
-      // Swap the ready-made title, but never overwrite one the owner typed.
-      if (current.isEmpty || current == oldDefault) {
-        _title.text = DocumentTypes.defaultTitle(type);
-      }
-    });
+  /// The type comes from the chosen title. Any other title is "Other".
+  String _typeFor(String title) {
+    if (widget.license) return DocumentTypes.license;
+    // An older record keeps its type while its title stays the same.
+    final old = widget.existing;
+    if (old != null && old.title == title) return old.type;
+    return DocumentTypes.typeForTitle(title);
   }
+
+  /// Papers an "Other" vehicle does not have are left out of its dropdown.
+  Set<String> get _hiddenTitles =>
+      DocumentTypes.hiddenTitles(widget.vehicle!.documentTypes);
 
   Future<void> _pickDate() async {
     final now = DateTime.now();
@@ -142,16 +158,22 @@ class _DocumentFormScreenState extends State<DocumentFormScreen> {
     setState(() => _saving = true);
 
     // Upload a newly picked photo first. Only its link is saved in Firestore.
+    // With no internet the photo waits on the phone and uploads later.
     String? imageUrl = _imageUrl;
+    var photoWaits = false;
     if (_newPhoto != null) {
-      try {
-        imageUrl = await _cloudinary.upload(_newPhoto!);
-      } on AppException catch (e) {
-        if (!mounted) return;
-        setState(() => _saving = false);
-        ScaffoldMessenger.of(context)
-            .showSnackBar(SnackBar(content: Text(e.message)));
-        return;
+      if (await _cloudinary.canReach()) {
+        try {
+          imageUrl = await _cloudinary.upload(_newPhoto!);
+        } on AppException catch (e) {
+          if (!mounted) return;
+          setState(() => _saving = false);
+          ScaffoldMessenger.of(context)
+              .showSnackBar(SnackBar(content: Text(e.message)));
+          return;
+        }
+      } else {
+        photoWaits = true;
       }
     }
 
@@ -159,8 +181,8 @@ class _DocumentFormScreenState extends State<DocumentFormScreen> {
 
     final doc = VehicleDocument(
       id: widget.existing?.id,
-      vehicleId: widget.vehicle.id!,
-      type: _type,
+      vehicleId: widget.license ? '' : widget.vehicle!.id!,
+      type: _typeFor(_title.text.trim()),
       title: _title.text.trim(),
       expiresOn: _expiresOn!,
       note: _note.text.trim(),
@@ -170,12 +192,31 @@ class _DocumentFormScreenState extends State<DocumentFormScreen> {
     final docs = context.read<DocumentController>();
     final navigator = Navigator.of(context);
     final messenger = ScaffoldMessenger.of(context);
+    final pending = context.read<PendingPhotoService>();
 
-    final result = _isEdit ? await docs.update(doc) : await docs.create(doc);
+    // A new entry whose photo waits gets its id now, so the photo can find
+    // the entry when it is finally uploaded.
+    final photoDocId = _isEdit
+        ? widget.existing!.id
+        : (photoWaits ? docs.newId() : null);
+    final result = _isEdit
+        ? await docs.update(doc)
+        : await docs.create(doc, id: photoDocId);
+    if (result.success && photoWaits && photoDocId != null) {
+      await pending.addField(
+        collection: DocumentService.collectionName,
+        docId: photoDocId,
+        file: _newPhoto!,
+      );
+    }
 
     if (!mounted) return;
     setState(() => _saving = false);
-    messenger.showSnackBar(SnackBar(content: Text(result.message)));
+    messenger.showSnackBar(SnackBar(
+      content: Text(photoWaits && result.success
+          ? '${result.message} $kPhotoWaitsMessage'
+          : result.message),
+    ));
     if (result.success) navigator.pop();
   }
 
@@ -215,34 +256,31 @@ class _DocumentFormScreenState extends State<DocumentFormScreen> {
               alignment: Alignment.centerLeft,
               child: Chip(
                 avatar: const Icon(Icons.description_outlined, size: 18),
-                label: Text(widget.vehicle.vehicName),
+                label: Text(widget.license
+                    ? 'All your vehicles'
+                    : widget.vehicle!.vehicName),
               ),
             ),
             const SizedBox(height: 12),
-            Text('Type', style: theme.textTheme.labelLarge),
-            const SizedBox(height: 8),
-            Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              children: [
-                for (final type in DocumentTypes.all)
-                  ChoiceChip(
-                    label: Text(type),
-                    selected: _type == type,
-                    onSelected: _saving ? null : (_) => _chooseType(type),
-                  ),
-              ],
-            ),
-            const SizedBox(height: 16),
-            TextFormField(
-              controller: _title,
-              textCapitalization: TextCapitalization.sentences,
-              decoration: const InputDecoration(
-                labelText: 'Title *',
-                border: OutlineInputBorder(),
+            // The driver license always has the same title.
+            if (widget.license)
+              TextFormField(
+                controller: _title,
+                readOnly: true,
+                decoration: const InputDecoration(
+                  labelText: 'Title',
+                  border: OutlineInputBorder(),
+                ),
+              )
+            else
+              ChoiceField(
+                controller: _title,
+                label: 'Title *',
+                kind: 'document',
+                scope: widget.vehicle!.type,
+                hidden: _hiddenTitles,
+                validator: (v) => Validators.required(v, field: 'Title'),
               ),
-              validator: (v) => Validators.required(v, field: 'Title'),
-            ),
             const SizedBox(height: 16),
             InkWell(
               onTap: _saving ? null : _pickDate,
@@ -322,11 +360,7 @@ class _DocumentFormScreenState extends State<DocumentFormScreen> {
             FilledButton(
               onPressed: _saving ? null : _submit,
               child: _saving
-                  ? const SizedBox(
-                      height: 20,
-                      width: 20,
-                      child: CircularProgressIndicator(strokeWidth: 2),
-                    )
+                  ? const CarLoader()
                   : Text(_isEdit ? 'Save changes' : 'Save document'),
             ),
             if (_isEdit) ...[

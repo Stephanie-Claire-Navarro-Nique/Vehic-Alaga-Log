@@ -36,7 +36,11 @@ class BackupService {
             await _db.collection(name).where('userId', isEqualTo: uid).get();
         result[name] = [
           for (final doc in snapshot.docs)
-            BackupDoc(doc.id, {...doc.data()}..remove('userId')),
+            BackupDoc(
+              // A dropdown list's id starts with the user id, so cut it off.
+              name == 'choices' ? doc.id.replaceFirst('${uid}_', '') : doc.id,
+              {...doc.data()}..remove('userId'),
+            ),
         ];
       }
     } on FirebaseException catch (e) {
@@ -45,12 +49,15 @@ class BackupService {
     return result;
   }
 
-  /// Adds the backup's data as new documents. Nothing already saved is changed.
+  /// Adds the backup's data as new documents. Nothing already saved is changed,
+  /// and a record that is already saved is not added again.
   Future<RestorePlan> restore(BackupFile file) async {
+    final existing = await read(BackupCodec.collections);
     final plan = RestorePlanner.plan(
       file,
       uid: _uid,
       newId: (collection) => _db.collection(collection).doc().id,
+      existing: existing,
     );
 
     try {

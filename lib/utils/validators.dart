@@ -21,12 +21,20 @@ class Validators {
   static String? optionalYear(String? value) {
     final text = (value ?? '').trim();
     if (text.isEmpty) return null;
-    final year = int.tryParse(text);
-    final maxYear = DateTime.now().year + 1;
-    if (year == null || year < 1950 || year > maxYear) {
-      return 'Enter a year between 1950 and $maxYear';
+    final maxYear = DateTime.now().year;
+    if (!RegExp(r'^\d{4}$').hasMatch(text)) {
+      return 'Year must be 4 digits (example: 2021)';
+    }
+    final year = int.parse(text);
+    if (year < 1900 || year > maxYear) {
+      return 'Year must be between 1900 and $maxYear';
     }
     return null;
+  }
+
+  static String? requiredYear(String? value) {
+    if ((value ?? '').trim().isEmpty) return 'Year is required';
+    return optionalYear(value);
   }
 
   static String? optionalOdometer(String? value) {

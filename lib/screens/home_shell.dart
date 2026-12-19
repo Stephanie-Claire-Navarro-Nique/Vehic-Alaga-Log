@@ -3,8 +3,8 @@ import 'package:provider/provider.dart';
 
 import '../controllers/vehicle_controller.dart';
 import '../models/vehicle.dart';
-import '../utils/app_constants.dart';
 import '../widgets/empty_state.dart';
+import '../widgets/tire_loader.dart';
 import '../widgets/vehicle_switcher.dart';
 import 'checks_view.dart';
 import 'dashboard_screen.dart';
@@ -36,7 +36,7 @@ class _HomeShellState extends State<HomeShell> {
 
   Widget _body(BuildContext context, VehicleController vehicles, String key) {
     if (vehicles.isLoading) {
-      return const Center(child: CircularProgressIndicator());
+      return const Center(child: TireLoader());
     }
     if (vehicles.error != null) {
       return EmptyState(
@@ -80,8 +80,8 @@ class _HomeShellState extends State<HomeShell> {
     final tabs = <_TabInfo>[
       const _TabInfo('home', 'Home', Icons.home_outlined, Icons.home),
       const _TabInfo('services', 'Services', Icons.build_outlined, Icons.build),
-      // A bicycle has no fuel, so the Fuel tab is hidden for it.
-      if (vehicle == null || vehicle.type != AppConstants.typeBicycle)
+      // No fuel for a bicycle (or an Other vehicle without fuel): no Fuel tab.
+      if (vehicle == null || vehicle.usesFuel)
         const _TabInfo('fuel', 'Fuel', Icons.local_gas_station_outlined,
             Icons.local_gas_station),
       const _TabInfo(

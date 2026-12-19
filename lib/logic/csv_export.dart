@@ -1,6 +1,7 @@
 import 'package:cloud_firestore/cloud_firestore.dart' show Timestamp;
 
 import 'backup_codec.dart';
+import 'export_tables.dart';
 
 /// Builds CSV text (opens in Excel or Google Sheets). Plain Dart, easy to test.
 class CsvExport {
@@ -91,4 +92,23 @@ class CsvExport {
     ];
     return '\uFEFF${rows.join('\n')}\n';
   }
+
+  /// Any report built as an [ExportTable].
+  static String fromTable(ExportTable table) {
+    final rows = <String>[
+      line(table.headers),
+      for (final r in table.rows) line(r),
+    ];
+    return '\uFEFF${rows.join('\n')}\n';
+  }
+
+  static String checks(List<BackupDoc> sessions, Map<String, String> names) =>
+      fromTable(ExportTables.checks(sessions, names));
+
+  static String vehicles(List<BackupDoc> vehicles) =>
+      fromTable(ExportTables.vehicles(vehicles));
+
+  static String documents(List<BackupDoc> documents, Map<String, String> names,
+          {required DateTime today}) =>
+      fromTable(ExportTables.documents(documents, names, today: today));
 }

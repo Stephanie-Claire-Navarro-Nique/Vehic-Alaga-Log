@@ -3,10 +3,12 @@ import 'package:provider/provider.dart';
 
 import '../controllers/document_controller.dart';
 import '../controllers/vehicle_controller.dart';
+import '../models/vehicle.dart';
 import '../models/vehicle_document.dart';
 import '../widgets/confirm_dialog.dart';
 import '../widgets/document_tile.dart';
 import '../widgets/empty_state.dart';
+import '../widgets/tire_loader.dart';
 import '../widgets/vehicle_switcher.dart';
 import 'document_form_screen.dart';
 
@@ -28,19 +30,32 @@ class DocumentsScreen extends StatelessWidget {
         .showSnackBar(SnackBar(content: Text(result.message)));
   }
 
-  Widget _body(BuildContext context, DocumentController controller) {
-    final vehicles = context.watch<VehicleController>();
-    final vehicle = vehicles.active;
-
-    if (vehicle == null) {
-      return const EmptyState(
-        icon: Icons.two_wheeler,
-        title: 'Add a vehicle first',
-        message: 'Documents are saved to a vehicle.',
+  Widget _heading(BuildContext context, String text) => Padding(
+        padding: const EdgeInsets.fromLTRB(16, 16, 16, 4),
+        child: Text(text, style: Theme.of(context).textTheme.titleSmall),
       );
-    }
+
+  Widget _note(BuildContext context, String text) => Padding(
+        padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
+        child: Text(
+          text,
+          style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+              color: Theme.of(context).colorScheme.onSurfaceVariant),
+        ),
+      );
+
+  Widget _tile(BuildContext context, Vehicle? vehicle, VehicleDocument doc) =>
+      DocumentTile(
+        document: doc,
+        onTap: () => openDocumentForm(context, vehicle, existing: doc),
+        onDelete: () => _delete(context, doc),
+      );
+
+  Widget _body(BuildContext context, DocumentController controller) {
+    final vehicle = context.watch<VehicleController>().active;
+
     if (controller.isLoading) {
-      return const Center(child: CircularProgressIndicator());
+      return const Center(child: TireLoader());
     }
     if (controller.error != null) {
       return EmptyState(
@@ -51,49 +66,42 @@ class DocumentsScreen extends StatelessWidget {
         onAction: controller.retry,
       );
     }
-    if (!controller.hasAny) {
-      return EmptyState(
-        icon: Icons.description,
-        title: 'Track your first document',
-        message: 'Registration, insurance and license expiry dates show up here.',
-        actionLabel: 'Add document',
-        onAction: () => openDocumentForm(context, vehicle),
-      );
-    }
 
-    final docs = controller.documents;
-    final attention = controller.attentionCount;
-    final theme = Theme.of(context);
+    final licenses = controller.licenses;
+    final papers = controller.vehicleDocuments;
 
-    return ListView.builder(
-      padding: const EdgeInsets.only(bottom: 88, top: 8),
-      itemCount: docs.length + 1,
-      itemBuilder: (context, index) {
-        if (index == 0) {
-          return Padding(
-            padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
-            child: Text(
-              attention == 0
-                  ? 'All documents are up to date.'
-                  : attention == 1
+    return ListView(
+      padding: const EdgeInsets.only(bottom: 88),
+      children: [
+        _heading(context, 'Driver license'),
+        _note(context, 'Saved once and used for all your vehicles.'),
+        for (final doc in licenses) _tile(context, vehicle, doc),
+        if (licenses.isEmpty)
+          ListTile(
+            leading: const Icon(Icons.add_card),
+            title: const Text('Add driver license'),
+            onTap: () => openDocumentForm(context, vehicle, license: true),
+          ),
+        const Divider(),
+        if (vehicle == null)
+          _note(context, 'Add a vehicle to save its papers.')
+        else ...[
+          _heading(context, '${vehicle.vehicName} papers'),
+          if (!vehicle.usesDocuments)
+            _note(context, 'This vehicle has no papers to track.')
+          else if (papers.isEmpty)
+            _note(context, 'No papers yet. Tap Add document to start.')
+          else ...[
+            if (controller.attentionCount(papers) > 0)
+              _note(
+                  context,
+                  controller.attentionCount(papers) == 1
                       ? '1 document needs attention.'
-                      : '$attention documents need attention.',
-              style: theme.textTheme.bodyMedium?.copyWith(
-                color: attention == 0
-                    ? theme.colorScheme.onSurfaceVariant
-                    : theme.colorScheme.error,
-                fontWeight: attention == 0 ? null : FontWeight.w600,
-              ),
-            ),
-          );
-        }
-        final doc = docs[index - 1];
-        return DocumentTile(
-          document: doc,
-          onTap: () => openDocumentForm(context, vehicle, existing: doc),
-          onDelete: () => _delete(context, doc),
-        );
-      },
+                      : '${controller.attentionCount(papers)} documents need attention.'),
+            for (final doc in papers) _tile(context, vehicle, doc),
+          ],
+        ],
+      ],
     );
   }
 
@@ -107,7 +115,7 @@ class DocumentsScreen extends StatelessWidget {
         actions: const [VehicleSwitcher(), SizedBox(width: 8)],
       ),
       body: _body(context, controller),
-      floatingActionButton: (vehicle != null && controller.hasAny)
+      floatingActionButton: (vehicle != null && vehicle.usesDocuments)
           ? FloatingActionButton.extended(
               onPressed: () => openDocumentForm(context, vehicle),
               icon: const Icon(Icons.add),

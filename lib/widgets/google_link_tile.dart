@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../services/auth_service.dart';
 import '../utils/app_exception.dart';
+import 'car_loader.dart';
 
 /// A row for the More tab. A username account can link Google here, so the
 /// owner can log in either way and see the same data. Once Google is linked,
@@ -48,11 +49,7 @@ class _GoogleLinkTileState extends State<GoogleLinkTile> {
       title: const Text('Link Google account'),
       subtitle: const Text('Log in either way and keep the same data.'),
       trailing: _busy
-          ? const SizedBox(
-              width: 20,
-              height: 20,
-              child: CircularProgressIndicator(strokeWidth: 2),
-            )
+          ? const CarLoader(width: 36)
           : const Icon(Icons.chevron_right),
       onTap: _busy ? null : _link,
     );

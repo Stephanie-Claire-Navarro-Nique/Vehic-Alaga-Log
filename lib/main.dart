@@ -19,11 +19,13 @@ import 'services/check_service.dart';
 import 'services/document_service.dart';
 import 'services/fuel_service.dart';
 import 'services/notification_service.dart';
+import 'services/pending_photo_service.dart';
 import 'services/reminder_service.dart';
 import 'services/service_record_service.dart';
 import 'services/vehicle_service.dart';
 import 'theme/app_theme.dart';
 import 'widgets/notification_sync.dart';
+import 'widgets/tire_loader.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -58,8 +60,10 @@ class VehicAlagaApp extends StatefulWidget {
   State<VehicAlagaApp> createState() => _VehicAlagaAppState();
 }
 
-class _VehicAlagaAppState extends State<VehicAlagaApp> {
-  late final Stream<User?> _userStream = AuthService().userStream;
+class _VehicAlagaAppState extends State<VehicAlagaApp>
+    with WidgetsBindingObserver {
+  final AuthService _auth = AuthService();
+  late final Stream<User?> _userStream = _auth.userStream;
   late final SettingsController _settings = SettingsController(widget.prefs);
 
   Widget _app({required Key key, required Widget home}) {
@@ -75,7 +79,21 @@ class _VehicAlagaAppState extends State<VehicAlagaApp> {
   }
 
   @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    // If the account was deleted in Firebase, go back to Log in / Register.
+    _auth.checkSession();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) _auth.checkSession();
+  }
+
+  @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _settings.dispose();
     super.dispose();
   }
@@ -97,7 +115,7 @@ class _VehicAlagaAppState extends State<VehicAlagaApp> {
           return _app(
             key: const ValueKey('splash'),
             home: const Scaffold(
-              body: Center(child: CircularProgressIndicator()),
+              body: Center(child: TireLoader()),
             ),
           );
         }
@@ -111,6 +129,9 @@ class _VehicAlagaAppState extends State<VehicAlagaApp> {
           key: ValueKey(user.uid),
           providers: [
             ChangeNotifierProvider<SettingsController>.value(value: _settings),
+            // Photos picked offline wait here, then upload when online again.
+            ChangeNotifierProvider(create: (_) =>
+                PendingPhotoService(widget.prefs, uid: user.uid)..start()),
             Provider<NotificationService>.value(value: widget.notifications),
             ChangeNotifierProvider(
               create: (_) => VehicleController(VehicleService(), widget.prefs),

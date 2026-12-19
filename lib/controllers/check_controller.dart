@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 
+import '../logic/check_prefill.dart';
 import '../models/check_session.dart';
 import '../services/check_service.dart';
 import '../utils/operation_result.dart';
@@ -36,7 +37,12 @@ class CheckController extends ChangeNotifier {
     final result = <OpenProblem>[];
     for (final session in _sessions) {
       for (var i = 0; i < session.items.length; i++) {
-        if (session.items[i].isOpenProblem) result.add(OpenProblem(session, i));
+        final item = session.items[i];
+        if (!item.isOpenProblem) continue;
+        // The same problem copied into several checklists is listed once.
+        final duplicate = result.any((p) => CheckPrefill.sameIssue(
+            p.item, p.session.date, item, session.date));
+        if (!duplicate) result.add(OpenProblem(session, i));
       }
     }
     return result;
@@ -94,16 +100,43 @@ class CheckController extends ChangeNotifier {
     notifyListeners();
   }
 
-  Future<OperationResult> create(CheckSession session) =>
-      runWrite(() => _service.create(session), 'Check saved.');
+  /// An id made on the phone, for an entry whose photo has to wait.
+  String newId() => _service.newId();
 
+  Future<OperationResult> create(CheckSession session, {String? id}) =>
+      runWrite(() => _service.create(session, id: id), 'Check saved.');
+
+  /// Marks a problem as fixed. The same problem copied into other checklists
+  /// the same day (for example Lights in BLOW and BLOWBAGETS) is fixed too.
   Future<OperationResult> markFixed(CheckSession session, int index) {
-    final items = [...session.items];
-    items[index] = items[index].copyWith(fixed: true);
-    return runWrite(
-      () => _service.update(session.copyWith(items: items)),
-      'Marked as fixed.',
-    );
+    final target = session.items[index];
+    final updates = <CheckSession>[];
+    for (final s in _sessions) {
+      final items = [...s.items];
+      var changed = false;
+      for (var i = 0; i < items.length; i++) {
+        final isTarget = s.id == session.id && i == index;
+        final isCopy = items[i].isOpenProblem &&
+            CheckPrefill.sameIssue(items[i], s.date, target, session.date);
+        if (isTarget || isCopy) {
+          items[i] = items[i].copyWith(fixed: true);
+          changed = true;
+        }
+      }
+      if (changed) updates.add(s.copyWith(items: items));
+    }
+    if (updates.isEmpty) {
+      final items = [...session.items];
+      items[index] = items[index].copyWith(fixed: true);
+      updates.add(session.copyWith(items: items));
+    }
+    return runWrite(() async {
+      var confirmed = true;
+      for (final u in updates) {
+        confirmed = await _service.update(u) && confirmed;
+      }
+      return confirmed;
+    }, 'Marked as fixed.');
   }
 
   Future<OperationResult> delete(String id) =>
